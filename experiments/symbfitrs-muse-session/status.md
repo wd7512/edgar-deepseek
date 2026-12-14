@@ -1,13 +1,13 @@
 # Frontier session status
 
 - Run: `results/runs/session-a`
-- Episodes: 60 of 180 planned
+- Episodes: 69 of 180 planned
 - Status: exploring
-- Distinct fitted equations: 206
-- Families: 206
+- Distinct fitted equations: 238
+- Families: 238
 - Distinct idea mechanisms: 8
-- Families per parameter count: {6: 17, 7: 23, 8: 25, 9: 44, 10: 23, 11: 41, 12: 33}
-- Interpreted equations: 37
+- Families per parameter count: {6: 17, 7: 32, 8: 30, 9: 47, 10: 28, 11: 45, 12: 39}
+- Interpreted equations: 43
 - Best family score: 28.3872 (double-Gaussian baseline 28.6527)
 
 ## Best equations
@@ -26,7 +26,7 @@
 - MSE 2.85922, 8 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p) + a2*exp(-0.5*abs(wrap(theta-m-pi-dm)/(s*r))**p)`
 - MSE 2.85925, 9 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p1) + a2*exp(-0.5*abs(wrap(theta-m-pi-dm)/(s*r))**p2)`
 - MSE 2.85928, 7 parameters: `b*exp(c*cos(theta-p)) + a1*exp(-wrap(theta-m)**2/(2*s**2)) + a2*exp(-wrap(theta-m-pi)**2/(2*s**2))`
-- MSE 2.85988, 6 parameters: `b + a1*((1-w)*exp(-0.5*(wrap(theta-m)/s)**2) + w*exp(-abs(wrap(theta-m))/s)) + a2*((1-w)*exp(-0.5*(wrap(theta-m-pi)/s)**2) + w*exp(-abs(wrap(theta-m-pi))/s))`
+- MSE 2.85929, 7 parameters: `b + a1*exp(-0.5*(wrap(theta-m)/(s*(1+abs(u))))**2) + a2*exp(-0.5*(wrap(theta-m-pi)/(s*(1+abs(v))))**2)`
 
 Double-Gaussian baseline MSE: 2.86027
 
