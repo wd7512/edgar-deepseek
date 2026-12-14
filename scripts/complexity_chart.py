@@ -146,7 +146,7 @@ def plot(series, baselines, path, cap, points=()):
     )
     axis.set_xlabel("complexity  X.YYY = parameters . extra structure")
     axis.set_ylabel("held-out MSE (0 = perfect, at the top)")
-    axis.set_ylim(bottom=min(row["mse"] for rows in series.values() for row in rows) - 0.02, top=cap + 0.05)
+    axis.set_ylim(cap + 0.05, min(row["mse"] for rows in series.values() for row in rows) - 0.02)
     clipped = sum(1 for rows in series.values() for row in rows if row["mse"] > cap)
     axis.text(
         0.99,
