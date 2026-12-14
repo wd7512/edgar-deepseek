@@ -59,6 +59,8 @@ def validate_graph(ideas):
     active, complete = set(), set()
 
     def visit(node):
+        if node == BASELINE_ID:
+            return
         if node in active:
             raise ValueError("Prerequisite cycle.")
         if node in complete:

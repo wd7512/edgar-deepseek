@@ -503,23 +503,29 @@ def run(args):
         _run(args, output)
 
 
+def catalog_ideas(rows):
+    """Ideas from a saved graph; the baseline row is dropped because it is the starting equation."""
+    return tuple(
+        Idea(
+            node=row["node"],
+            branch=row.get("branch", "frontier"),
+            mechanism=row.get("mechanism", ""),
+            text=row["text"],
+            routes=tuple(tuple(route) for route in row.get("routes", ())),
+            lane=row.get("lane", "frontier"),
+            label=row.get("label", ""),
+        )
+        for row in rows
+        if row["node"] != BASELINE_ID
+    )
+
+
 def _run(args, output):
     if min(args.waves, args.batches, args.k, args.starts) < 1 or args.seed < 0 or args.patience < 0:
         raise SystemExit("Use positive waves, batches, K and starts, and a nonnegative seed and patience.")
     ideas = None
     if args.graph is not None:
-        ideas = tuple(
-            Idea(
-                node=row["node"],
-                branch=row["branch"],
-                mechanism=row["mechanism"],
-                text=row["text"],
-                routes=tuple(tuple(route) for route in row.get("routes", ())),
-                lane=row.get("lane", "frontier"),
-                label=row.get("label", ""),
-            )
-            for row in json.loads(args.graph.read_text())
-        )
+        ideas = catalog_ideas(json.loads(args.graph.read_text()))
     if ideas is not None:
         validate_graph(ideas)
     if not 0 <= args.new_probability <= 1:

@@ -767,3 +767,26 @@ def test_a_wave_can_be_fitted_by_symbfitrs(tmp_path):
     event = result["episodes"][0]
     assert [row["status"] for row in event["candidates"]] == ["fitted"]
     assert event["candidates"][0]["metrics"]["mse"] < 0.01
+
+
+def test_a_saved_graph_with_baseline_routes_can_be_reloaded():
+    from edgar_study.frontier.ideas import validate_graph
+    from edgar_study.frontier.runner import catalog_ideas
+    from edgar_study.frontier.seed import baseline_node
+
+    rows = [
+        baseline_node(),
+        {
+            "node": "idea-1",
+            "branch": "peak",
+            "mechanism": "width",
+            "text": "Split the width.",
+            "routes": [["double_gaussian"]],
+            "lane": "frontier",
+            "label": "",
+        },
+    ]
+    ideas = catalog_ideas(rows)
+    validate_graph(ideas)
+    assert [idea.node for idea in ideas] == ["idea-1"]
+    assert ideas[0].routes == (("double_gaussian",),)

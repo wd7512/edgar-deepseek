@@ -162,6 +162,23 @@ def write_status(path, wave, table, interpretations, run):
             f"- MSE {family['best_mse']:.5f}, {family['parameters']} parameters: `{family['best_equation']}`"
         )
     lines.append("")
+    confirmation = wave.get("confirmation") or []
+    if confirmation:
+        confirmed = [row for row in confirmation if row.get("outcome") == "confirmed_fit"]
+        lines += [
+            f"Confirmed fits: {len(confirmed)} of {len(confirmation)}.",
+            "",
+            "## Confirmed equations",
+            "",
+        ]
+        shortlist = wave.get("shortlist") or {}
+        for row in sorted(confirmed, key=lambda row: row["metrics"]["mse"]):
+            metrics = row["metrics"]
+            lines.append(
+                f"- MSE {metrics['mse']:.5f}, {metrics['parameters']} parameters "
+                f"(`{row['node']}`): `{shortlist.get(row['node'], {}).get('equation', '')}`"
+            )
+        lines.append("")
     if baseline:
         lines.append(f"Double-Gaussian baseline MSE: {baseline.get('mse'):.5f}")
         lines.append("")

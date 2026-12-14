@@ -35,7 +35,11 @@ Return only a JSON object with keys:
 
 
 def fitted_candidates(wave):
-    """Every fitted equation in the wave's episodes, one per distinct equation text."""
+    """Every fitted equation in the wave's episodes, one per distinct equation text.
+
+    Equations from nodes whose fit was confirmed come first, so a limited interpretation
+    budget spends itself on the supported families.
+    """
     seen = {}
     for event in wave.get("episodes", []):
         for record in event.get("candidates", []):
@@ -52,7 +56,8 @@ def fitted_candidates(wave):
                 "initial": proposal.get("initial") or {},
                 "metrics": record.get("metrics") or {},
             }
-    return list(seen.values())
+    supported = {node for node, claim in (wave.get("claims") or {}).items() if claim == "supported_fit"}
+    return sorted(seen.values(), key=lambda row: row["node"] not in supported)
 
 
 def structure_key(text, initial):
@@ -63,9 +68,11 @@ def structure_key(text, initial):
 
 
 def read_done(path):
+    """Equations that already have an interpretation; an unreadable reply is retried later."""
     if not path.exists():
         return set()
-    return {json.loads(line)["equation"] for line in path.read_text().splitlines() if line.strip()}
+    rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return {row["equation"] for row in rows if row.get("interpretation")}
 
 
 def parse_reply(reply):
