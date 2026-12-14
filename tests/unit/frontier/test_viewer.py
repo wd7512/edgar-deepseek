@@ -231,6 +231,8 @@ def _chart_grid():
             }
         ],
         "edgar_mse": 2.8381,
+        "edgar_complexity": 11.744,
+        "double_gaussian_complexity": 5.5,
     }
 
 
@@ -285,3 +287,13 @@ def test_light_mode_switches_the_page_class_and_the_button():
         assert 'class="light"' in page
         assert "Dark mode" in page and 'data-theme-toggle="dark"' in page
     assert "#f5f7fa" in charts
+
+
+def test_the_pareto_chart_marks_the_gaussian_and_edgar_references():
+    from edgar_study.frontier.viewer import _pareto_figure
+
+    figure = _pareto_figure(_chart_wave(), _chart_grid())
+    markers = {trace.name: trace.marker for trace in figure.data if trace.mode == "markers" and trace.name}
+    assert markers["double Gaussian"].symbol == "diamond"
+    assert markers["EDGAR paper model"].symbol == "star"
+    assert markers["EDGAR paper model"].size > markers["double Gaussian"].size

@@ -528,6 +528,35 @@ def _pareto_figure(wave, charts=None, theme="dark"):
             annotation_text=f"EDGAR paper model {float(edgar):.4f}",
             annotation_position="bottom left",
         )
+    outline = "#1b2530" if light else "#edf4fc"
+    reference = charts or {}
+    for label, x, y, symbol, color, size in (
+        (
+            "double Gaussian",
+            reference.get("double_gaussian_complexity"),
+            baseline,
+            "diamond",
+            "#2f6f9f",
+            15,
+        ),
+        ("EDGAR paper model", reference.get("edgar_complexity"), edgar, "star", "#c2413b", 19),
+    ):
+        if x is None or y is None:
+            continue
+        figure.add_trace(
+            go.Scatter(
+                x=[x],
+                y=[float(y)],
+                mode="markers",
+                name=label,
+                marker={
+                    "size": size,
+                    "symbol": symbol,
+                    "color": color,
+                    "line": {"width": 1, "color": outline},
+                },
+            )
+        )
     _dark(figure, f"MSE from {floor:.3f} to {cap:.2f}, perfect at the top", 480, theme)
     figure.update_xaxes(title="complexity  X.YYY = parameters . extra structure")
     figure.update_yaxes(title="held-out MSE", range=[cap, floor])

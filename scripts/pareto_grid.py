@@ -108,6 +108,15 @@ def diverse(features, count):
     return chosen
 
 
+def grid_subset(front, count):
+    """Keep the ends of the Pareto front and the steps with the largest MSE drops between them."""
+    if len(front) <= count:
+        return list(front)
+    drops = sorted(range(1, len(front)), key=lambda i: front[i - 1]["mse"] - front[i]["mse"], reverse=True)
+    keep = {0, len(front) - 1, *drops[: count - 2]}
+    return [front[i] for i in sorted(keep)]
+
+
 def plot(rows, cohort, picks, path):
     x, y = cohort
     degrees = np.rad2deg(np.asarray(x))
@@ -160,7 +169,7 @@ def main(argv=None):
     for name, values in zip(FEATURES, features[picks].T, strict=True):
         print(f"  {name:11s} min {values.min():.3f} max {values.max():.3f}")
 
-    front = pareto_front(collect(args.run))
+    front = grid_subset(pareto_front(collect(args.run)), args.grid_rows)
     rows = []
     for item in front:
         equation = compile_equation({"equation": item["equation"], "initial": item["initial"]})
@@ -225,7 +234,14 @@ def main(argv=None):
             for row in rows
         ],
         "edgar_mse": paper.mse,
+        "edgar_complexity": complexity(
+            json.loads(args.seed.read_text())[0]["equation"],
+            len(json.loads(args.seed.read_text())[0]["initial"]),
+        ),
         "double_gaussian_mse": double_mse,
+        "double_gaussian_complexity": complexity(
+            "b + a1*exp(-0.5*(wrap(theta-m)/s)**2) + a2*exp(-0.5*(wrap(theta-m-pi)/s)**2)", 5
+        ),
     }
     charts_path = args.charts or (args.run[0] / "charts.json")
     charts_path.write_text(json.dumps(charts))
