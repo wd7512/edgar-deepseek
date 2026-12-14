@@ -223,7 +223,7 @@ def main(argv=None):
         cap=args.mse_max if args.mse_max is not None else baseline + 0.65,
         floor=args.mse_min
         if args.mse_min is not None
-        else min(row["mse"] for rows in series.values() for row in rows) - 0.02,
+        else min(row["mse"] for rows in series.values() for row in rows) - 0.002,
         points=(
             ("EDGAR seed equation", seed_complexity, edgar, "*", "#c2413b"),
             ("double Gaussian", complexity(DOUBLE_GAUSSIAN, 5), baseline, "D", "#2f6f9f"),
