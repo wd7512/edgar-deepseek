@@ -86,8 +86,32 @@ def write_jsonl(path, rows):
             stream.write(json.dumps(row) + "\n")
 
 
+def pareto(table):
+    """Families no other family beats on both held-out MSE and parameter count."""
+    front = []
+    for family in table:
+        if family["best_mse"] is None:
+            continue
+        dominated = any(
+            other["best_mse"] is not None
+            and other["best_mse"] <= family["best_mse"]
+            and other["parameters"] <= family["parameters"]
+            and (other["best_mse"] < family["best_mse"] or other["parameters"] < family["parameters"])
+            for other in table
+        )
+        if not dominated:
+            front.append(family)
+    return front
+
+
 def write_markdown(path, table, interpretations, limit=40):
-    lines = ["# Equation families", ""]
+    lines = ["# Equation families", "", "## Accuracy and complexity front", ""]
+    for family in pareto(table):
+        lines.append(
+            f"- MSE {family['best_mse']:.5f}, score {family['best_score']:.4f}, "
+            f"{family['parameters']} parameters: `{family['best_equation']}`"
+        )
+    lines.append("")
     for position, family in enumerate(table[:limit], start=1):
         meaning = interpretations.get(family["best_equation"])
         lines.append(

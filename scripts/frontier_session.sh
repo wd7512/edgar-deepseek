@@ -35,6 +35,9 @@ run_status() {
   uv run python -c "import json;print(json.load(open('$1/wave.json'))['status'])" 2>/dev/null || echo unreadable
 }
 
+LOG_DIR=${LOG_DIR:-results/logs/$(basename "$EXP")}
+mkdir -p "$LOG_DIR"
+
 RUN=$RUN_BASE
 index=1
 while [[ "$(run_status "$RUN")" == complete || "$(run_status "$RUN")" == no_fitted_equations ]]; do
@@ -42,7 +45,6 @@ while [[ "$(run_status "$RUN")" == complete || "$(run_status "$RUN")" == no_fitt
   RUN="$RUN_BASE-$index"
 done
 run_seed=$((SEED + index - 1))
-mkdir -p "$RUN"
 
 {
   echo "# Frontier session"
@@ -63,15 +65,16 @@ finish() {
 trap finish EXIT INT TERM
 
 cycle() {
+  [[ -f "$RUN/wave.json" ]] || return
   uv run python scripts/interpret_wave.py --run "$RUN" --output "$EXP/interpretations.jsonl" \
-    --model "$MODEL" --limit "$INTERPRET_LIMIT" >> "$RUN/watcher.log" 2>&1 || true
+    --model "$MODEL" --limit "$INTERPRET_LIMIT" >> "$LOG_DIR/watcher.log" 2>&1 || true
   uv run python scripts/export_families.py --run "$RUN" --output "$EXP" \
-    --interpretations "$EXP/interpretations.jsonl" >> "$RUN/watcher.log" 2>&1 || true
+    --interpretations "$EXP/interpretations.jsonl" >> "$LOG_DIR/watcher.log" 2>&1 || true
   [[ -f "$RUN/wave.json" ]] || return
   git add -- "$EXP"
   if ! git diff --cached --quiet -- "$EXP"; then
     git commit -q -m "Frontier session update $(date -u +%H:%M) UTC" -- "$EXP" || true
-    git push origin HEAD >> "$RUN/watcher.log" 2>&1 || true
+    git push origin HEAD >> "$LOG_DIR/watcher.log" 2>&1 || true
   fi
 }
 
@@ -80,10 +83,10 @@ while (( $(date -u +%s) < deadline )); do
     args=(frontier --output "$RUN" --dataset "$DATASET" --provider muse --model "$MODEL"
       --fitter symbfitrs --fit-budget-ms "$FIT_BUDGET_MS" --starts "$STARTS"
       --batches "$BATCHES" --waves "$WAVES" --k "$K" --patience "$PATIENCE" --seed "$run_seed")
-    [[ -f "$RUN/wave.json" ]] && args+=(--resume)
-    uv run edgar $args >> "$RUN/runner.log" 2>&1 &
+    if [[ -f "$RUN/wave.json" ]]; then args+=(--resume); else rm -rf "$RUN"; fi
+    uv run edgar $args >> "$LOG_DIR/runner.log" 2>&1 &
     main_pid=$!
-    echo "started frontier (pid $main_pid) in $RUN" >> "$RUN/watcher.log"
+    echo "started frontier (pid $main_pid) in $RUN" >> "$LOG_DIR/watcher.log"
   fi
   cycle
   sleep "$SLEEP_S"
@@ -91,4 +94,4 @@ done
 
 finish
 cycle
-echo "deadline reached; final status: $(run_status "$RUN")" >> "$RUN/watcher.log"
+echo "deadline reached; final status: $(run_status "$RUN")" >> "$LOG_DIR/watcher.log"
