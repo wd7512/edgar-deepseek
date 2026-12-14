@@ -20,7 +20,7 @@ Equation: {equation}
 Declared parameters and their starting values: {initial}
 Fitted parameters (mean over cells): {fitted}
 Free parameters after fitting: {count}
-Held-out mean squared error: {mse:.5f} (a double-Gaussian baseline is about 0.003)
+Held-out mean squared error: {mse:.5f} (the double-Gaussian baseline on this cohort is {baseline:.5f}; lower is better)
 
 For each parameter say, in one short sentence, what it could mean in a neuroscience sense
 (for example preferred orientation, spontaneous rate, peak gain, tuning width, baseline).
@@ -91,6 +91,7 @@ def parse_reply(reply):
 
 async def interpret(run, output, model, limit):
     wave = json.loads((run / "wave.json").read_text())
+    baseline = float((wave.get("baseline_exploration") or {}).get("mse") or float("nan"))
     output.parent.mkdir(parents=True, exist_ok=True)
     done = read_done(output)
     rows = [row for row in fitted_candidates(wave) if row["equation"] not in done]
@@ -116,6 +117,7 @@ async def interpret(run, output, model, limit):
                 ),
                 count=metrics.get("parameters", "unknown"),
                 mse=float(metrics.get("mse") or float("nan")),
+                baseline=baseline,
             )
             reply = await client.chat(model, prompt, temperature=0.3, effort="low")
             parsed = parse_reply(reply)
