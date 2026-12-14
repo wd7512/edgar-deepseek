@@ -35,25 +35,52 @@ LAYOUT = {
 }
 
 STYLE = """
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#101721;color:#edf4fc;
-font:13px system-ui,sans-serif}main{max-width:1250px;margin:auto;padding:12px 20px;position:relative}
-h1{font-size:19px;margin:0}h2{font-size:15px;margin:0}p,small{color:#acbfd0}
+:root{color-scheme:dark;--bg:#101721;--fg:#edf4fc;--muted:#acbfd0;--panel:#182331;--line:#41546a;
+--accent:#b7ecff;--active:#80e8cd;--grid:#263647;--node:#222f40;--node-line:#899aae;--node-sub:#bfd0e1;
+--route:#657686;--route-node:#263647;--code:#c3e9de;--shell-line:#344759;--accent-2:#59d8c6}
+body.light{color-scheme:light;--bg:#f5f7fa;--fg:#1b2530;--muted:#5b6b7c;--panel:#ffffff;--line:#c3ccd7;
+--accent:#1c6a9c;--active:#0f7a68;--grid:#e1e6ec;--node:#ffffff;--node-line:#8da0b3;--node-sub:#48596a;
+--route:#8da0b3;--route-node:#e7edf3;--code:#0f5c4d;--shell-line:#c3ccd7;--accent-2:#0f7a68}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px system-ui,sans-serif}
+main{max-width:1250px;margin:auto;padding:12px 20px;position:relative}
+h1{font-size:19px;margin:0}h2{font-size:15px;margin:0}p,small{color:var(--muted)}
 .bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0}
-a,.pill{color:#b7ecff;padding:2px 4px;text-decoration:none}a:hover{text-decoration:underline}
-a.active{color:#80e8cd;font-weight:700}.graph-shell{position:relative;border-block:1px solid #344759}
+a,.pill{color:var(--accent);padding:2px 4px;text-decoration:none}a:hover{text-decoration:underline}
+a.active{color:var(--active);font-weight:700}.graph-shell{position:relative;border-block:1px solid var(--shell-line)}
 .graph{display:block;width:100%;height:min(var(--graph-h),max(125px,calc(100dvh - 155px)))}
 .node{cursor:grab;touch-action:none;outline:none}.node:active{cursor:grabbing}
-.node rect{fill:#222f40;stroke:#899aae;stroke-width:1.5}
-.node.current rect,.node:focus-visible rect{stroke:#b7ecff;stroke-width:2.5}
-.node text{fill:#edf4fc;font-size:12px;font-weight:650;text-anchor:middle;pointer-events:none;user-select:none}
-.node .sub{fill:#bfd0e1;font-size:10px;font-weight:400}.route path{fill:none;stroke:#657686;stroke-width:1.5}
-.route circle{fill:#263647;stroke:#657686}.route text{fill:#e0e8f2;font-size:9px;text-anchor:middle}
-button{font:inherit;color:#b7ecff;background:#182331;border:1px solid #41546a;border-radius:4px;cursor:pointer}
+.node rect{fill:var(--node);stroke:var(--node-line);stroke-width:1.5}
+.node.current rect,.node:focus-visible rect{stroke:var(--accent);stroke-width:2.5}
+.node text{fill:var(--fg);font-size:12px;font-weight:650;text-anchor:middle;pointer-events:none;user-select:none}
+.node .sub{fill:var(--node-sub);font-size:10px;font-weight:400}.route path{fill:none;stroke:var(--route);stroke-width:1.5}
+.route circle{fill:var(--route-node);stroke:var(--route)}.route text{fill:var(--fg);font-size:9px;text-anchor:middle}
+button{font:inherit;color:var(--accent);background:var(--panel);border:1px solid var(--line);border-radius:4px;cursor:pointer}
 .inspector{position:absolute;right:0;top:0;width:min(360px,100%);max-height:100%;overflow:auto;z-index:1;
-background:#182331;border:1px solid #41546a;border-radius:4px;padding:12px;overflow-wrap:anywhere}
-.inspector>button{float:right;margin-left:8px}.probe{border-top:1px solid #41546a;margin-top:8px;padding-top:8px}
-.tabs{display:flex;gap:14px;margin:6px 0 4px}.tabs a{font-weight:650}.chart{margin:18px 0 6px}.chart h2{margin-bottom:6px}
-summary{cursor:pointer;padding:3px 0}code{color:#c3e9de;white-space:pre-wrap}input{accent-color:#59d8c6;max-width:150px}
+background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:12px;overflow-wrap:anywhere}
+.inspector>button{float:right;margin-left:8px}.probe{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.tabs{display:flex;gap:14px;margin:6px 0 4px;align-items:center}.tabs a{font-weight:650}
+.tabs [data-theme-toggle]{margin-left:auto}
+.chart{margin:18px 0 6px}.chart h2{margin-bottom:6px}
+summary{cursor:pointer;padding:3px 0}code{color:var(--code);white-space:pre-wrap}input{accent-color:var(--accent-2);max-width:150px}
+"""
+
+THEME_SCRIPT = """
+const themeButton = document.querySelector('[data-theme-toggle]');
+if (themeButton) themeButton.addEventListener('click', () => {
+  const next = themeButton.dataset.themeToggle;
+  try { localStorage.setItem('frontier-theme', next); } catch {}
+  const url = new URL(location.href);
+  if (next === 'dark') url.searchParams.delete('theme'); else url.searchParams.set('theme', next);
+  location.href = url;
+});
+try {
+  const saved = localStorage.getItem('frontier-theme');
+  const url = new URL(location.href);
+  if (saved === 'light' && !url.searchParams.has('theme')) {
+    url.searchParams.set('theme', saved);
+    location.replace(url);
+  }
+} catch {}
 """
 
 SCRIPT = """
@@ -372,16 +399,18 @@ def _inspector(node, idea, probes, reference, baseline_metrics):
     )
 
 
-def _nav(active):
-    """The tab bar shared by the frontier and charts pages."""
+def _nav(active, theme="dark"):
+    """The tab bar shared by the frontier and charts pages, with the theme switch."""
     links = (("frontier", "/", "Frontier"), ("charts", "/charts", "Charts"))
+    other = "light" if theme == "dark" else "dark"
+    toggle_label = "Light mode" if theme == "dark" else "Dark mode"
     return (
         '<nav class="tabs" aria-label="Views">'
         + "".join(
             f'<a class="{"active" if key == active else ""}" href="{href}">{label}</a>'
             for key, href, label in links
         )
-        + "</nav>"
+        + f'<button type="button" data-theme-toggle="{other}">{toggle_label}</button></nav>'
     )
 
 
@@ -410,52 +439,80 @@ def _complexity_rows(wave):
     return rows
 
 
-def _dark(figure, title, height):
+def _dark(figure, title, height, theme="dark"):
+    light = theme == "light"
+    background = "#f5f7fa" if light else "#101721"
+    foreground = "#1b2530" if light else "#edf4fc"
+    muted = "#5b6b7c" if light else "#acbfd0"
+    grid = "#e1e6ec" if light else "#263647"
     figure.update_layout(
         title=title,
         height=height,
-        paper_bgcolor="#101721",
-        plot_bgcolor="#101721",
-        font={"color": "#edf4fc", "size": 11},
+        paper_bgcolor=background,
+        plot_bgcolor=background,
+        font={"color": foreground, "size": 11},
         margin={"l": 60, "r": 24, "t": 48, "b": 48},
         legend={"orientation": "h", "y": -0.18},
     )
-    figure.update_xaxes(
-        gridcolor="#263647", zerolinecolor="#263647", linecolor="#41546a", tickfont={"color": "#acbfd0"}
-    )
-    figure.update_yaxes(
-        gridcolor="#263647", zerolinecolor="#263647", linecolor="#41546a", tickfont={"color": "#acbfd0"}
-    )
+    figure.update_xaxes(gridcolor=grid, zerolinecolor=grid, linecolor=muted, tickfont={"color": muted})
+    figure.update_yaxes(gridcolor=grid, zerolinecolor=grid, linecolor=muted, tickfont={"color": muted})
     return figure
 
 
-def _pareto_figure(wave, charts=None):
+def _pareto_figure(wave, charts=None, theme="dark"):
     """MSE against complexity for every fitted equation, with the Pareto frontier and baselines."""
     import plotly.graph_objects as go
 
     rows = _complexity_rows(wave)
     front = pareto_front(rows)
+    values = [row["mse"] for row in rows]
+    baseline = (wave.get("baseline_exploration") or {}).get("mse")
+    floor = min(values) - 0.002 if values else 0.0
+    cap = (
+        max(float(baseline) + 0.02, floor + 0.01)
+        if baseline is not None
+        else (sorted(values)[int(0.9 * (len(values) - 1))] if values else 1.0)
+    )
+    light = theme == "light"
+    front_color = "#1b2530" if light else "#d7e3f0"
+    shown = [row for row in rows if floor <= row["mse"] <= cap]
+    above = [row for row in rows if row["mse"] > cap]
+    below = [row for row in rows if row["mse"] < floor]
     figure = go.Figure()
     figure.add_trace(
         go.Scatter(
-            x=[row["complexity"] for row in rows],
-            y=[row["mse"] for row in rows],
+            x=[row["complexity"] for row in shown],
+            y=[row["mse"] for row in shown],
             mode="markers",
             name=f"{len(rows)} fitted equations",
             marker={"size": 5, "color": "#2f6f9f", "opacity": 0.55},
         )
     )
+    for rows_out, y, symbol, label in (
+        (above, cap, "triangle-up", f"{len(above)} worse than {cap:.2f}"),
+        (below, floor, "triangle-down", f"{len(below)} better than {floor:.2f}"),
+    ):
+        if rows_out:
+            figure.add_trace(
+                go.Scatter(
+                    x=[row["complexity"] for row in rows_out],
+                    y=[y] * len(rows_out),
+                    mode="markers",
+                    name=label,
+                    marker={"size": 6, "color": "#2f6f9f", "opacity": 0.4, "symbol": symbol},
+                )
+            )
+    visible_front = [row for row in front if floor <= row["mse"] <= cap]
     figure.add_trace(
         go.Scatter(
-            x=[row["complexity"] for row in front],
-            y=[row["mse"] for row in front],
+            x=[row["complexity"] for row in visible_front],
+            y=[row["mse"] for row in visible_front],
             mode="lines+markers",
             name=f"Pareto frontier ({len(front)})",
-            line={"color": "#111111", "dash": "dash", "shape": "hv"},
-            marker={"size": 7, "color": "#111111"},
+            line={"color": front_color, "dash": "dash", "shape": "hv"},
+            marker={"size": 7, "color": front_color},
         )
     )
-    baseline = (wave.get("baseline_exploration") or {}).get("mse")
     edgar = (charts or {}).get("edgar_mse")
     if baseline is not None:
         figure.add_hline(
@@ -471,16 +528,13 @@ def _pareto_figure(wave, charts=None):
             annotation_text=f"EDGAR paper model {float(edgar):.4f}",
             annotation_position="bottom left",
         )
-    values = [row["mse"] for row in rows]
-    floor = min(values) - 0.002 if values else 0.0
-    cap = max((float(baseline) if baseline is not None else max(values, default=1.0)) + 0.65, floor + 0.1)
-    _dark(figure, "MSE against complexity (perfect at the top)", 480)
+    _dark(figure, f"MSE from {floor:.3f} to {cap:.2f}, perfect at the top", 480, theme)
     figure.update_xaxes(title="complexity  X.YYY = parameters . extra structure")
     figure.update_yaxes(title="held-out MSE", range=[cap, floor])
     return figure
 
 
-def _grid_figure(charts):
+def _grid_figure(charts, theme="dark"):
     """The five chosen neurons in columns, every Pareto equation and baseline in rows."""
     import plotly.graph_objects as go
     from plotly.subplots import make_subplots
@@ -529,7 +583,7 @@ def _grid_figure(charts):
                 row=row_index,
                 col=column + 1,
             )
-    _dark(figure, "Neuron grid: every Pareto equation and both baselines", 150 * len(rows) + 100)
+    _dark(figure, "Neuron grid: every Pareto equation and both baselines", 150 * len(rows) + 100, theme)
     figure.update_xaxes(range=[0, 360], tickvals=[0, 180, 360], tickfont={"size": 8})
     figure.update_yaxes(showticklabels=False)
     for annotation in figure.layout.annotations:
@@ -537,7 +591,7 @@ def _grid_figure(charts):
     return figure
 
 
-def _chart_html(figures, plotly_js="/plotly.js", note=""):
+def _chart_html(figures, plotly_js="/plotly.js", note="", theme="dark"):
     """A page of Plotly figures, the Pareto scatter first."""
     import plotly.io as pio
 
@@ -552,26 +606,27 @@ def _chart_html(figures, plotly_js="/plotly.js", note=""):
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>Frontier charts</title><style>{STYLE}</style>"
-        f'<script src="{escape(plotly_js)}"></script></head><body><main>'
-        f"<h1>Knowledge frontier</h1>{_nav('charts')}{divs}</main></body></html>"
+        f'<script src="{escape(plotly_js)}"></script></head><body class="{theme}"><main>'
+        f"<h1>Knowledge frontier</h1>{_nav('charts', theme)}{divs}</main>"
+        f"<script>{THEME_SCRIPT}</script></body></html>"
     )
 
 
-def render_charts(wave, charts=None, *, snapshot="", layout="", plotly_js="/plotly.js"):
+def render_charts(wave, charts=None, *, snapshot="", layout="", plotly_js="/plotly.js", theme="dark"):
     """The charts tab: the Pareto scatter first, then the neuron grid when its data exists."""
-    figures = [_pareto_figure(wave, charts)]
+    figures = [_pareto_figure(wave, charts, theme)]
     note = ""
     if charts:
-        figures.append(_grid_figure(charts))
+        figures.append(_grid_figure(charts, theme))
     else:
         note = (
             '<p class="chart">Neuron grid not built yet. Run scripts/pareto_grid.py against the '
             "recording to write charts.json beside the run's wave.json.</p>"
         )
-    return _chart_html(figures, plotly_js, note)
+    return _chart_html(figures, plotly_js, note, theme)
 
 
-def render(wave, step=None, *, fragment=False, snapshot="", layout=""):
+def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="dark"):
     """Render the latest state or replay a completed batch prefix."""
     total = len(wave.get("episodes", []))
     index = total if step is None else min(max(0, step), total)
@@ -648,7 +703,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout=""):
     note = f'<p role="note">{escape(replay_note)}</p>' if replay_note else ""
     main = (
         f'<main data-live="{str(live).lower()}" data-snapshot="{escape(snapshot)}" data-layout="{escape(layout)}">'
-        f"<h1>Knowledge frontier</h1>{_nav('frontier')}"
+        f"<h1>Knowledge frontier</h1>{_nav('frontier', theme)}"
         f"{note}{bar}</div>{content}</main>"
     )
     if fragment:
@@ -656,8 +711,8 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout=""):
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>Knowledge frontier</title><style>{STYLE}</style></head><body>{main}"
-        f"<script>{SCRIPT}</script></body></html>"
+        f'<title>Knowledge frontier</title><style>{STYLE}</style></head><body class="{theme}">{main}'
+        f"<script>{SCRIPT}</script><script>{THEME_SCRIPT}</script></body></html>"
     )
 
 
@@ -705,6 +760,7 @@ def serve(args):
             except (OSError, ValueError):
                 self.send_error(503, "Wave snapshot unavailable")
                 return
+            theme = "light" if query.get("theme", ["dark"])[0] == "light" else "dark"
             if url.path == "/charts":
                 charts = None
                 charts_path = path.parent / "charts.json"
@@ -713,10 +769,10 @@ def serve(args):
                         charts = json.loads(charts_path.read_text())
                     except (OSError, ValueError):
                         charts = None
-                content = render_charts(wave, charts, snapshot=snapshot, layout=layout).encode()
+                content = render_charts(wave, charts, snapshot=snapshot, layout=layout, theme=theme).encode()
             else:
                 content = render(
-                    wave, step, fragment="fragment" in query, snapshot=snapshot, layout=layout
+                    wave, step, fragment="fragment" in query, snapshot=snapshot, layout=layout, theme=theme
                 ).encode()
             self._send(content, "text/html; charset=utf-8")
 

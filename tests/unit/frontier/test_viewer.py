@@ -238,7 +238,7 @@ def test_the_charts_tab_shows_the_pareto_scatter_first_and_then_the_neuron_grid(
     from edgar_study.frontier.viewer import render_charts
 
     page = render_charts(_chart_wave(), _chart_grid())
-    assert page.index("MSE against complexity") < page.index("Neuron grid")
+    assert page.index("perfect at the top") < page.index("Neuron grid")
     assert "a row" in page and "Neuron 22" in page
     assert "double Gaussian 2.8600" in page and "EDGAR paper model 2.8381" in page
     assert 'href="/charts"' in page and 'href="/"' in page
@@ -249,10 +249,39 @@ def test_the_charts_tab_explains_a_missing_neuron_grid():
     from edgar_study.frontier.viewer import render_charts
 
     page = render_charts(_chart_wave())
-    assert "MSE against complexity" in page
+    assert "perfect at the top" in page
     assert "Neuron grid not built yet" in page
 
 
 def test_the_frontier_page_links_to_the_charts_tab():
     page = render({})
     assert 'href="/charts"' in page and ">Charts<" in page
+
+
+def test_the_pareto_chart_clamps_the_mse_axis_and_marks_equations_outside_it():
+    from edgar_study.frontier.viewer import _pareto_figure
+
+    wave = _chart_wave()
+    wave["episodes"][0]["candidates"].append(
+        {
+            "status": "fitted",
+            "proposal": {"equation": "a*theta + b", "initial": {"a": 1, "b": 1}},
+            "metrics": {"mse": 9.5, "parameters": 2, "score": 95.02},
+        }
+    )
+    figure = _pareto_figure(wave, _chart_grid())
+    bottom, top = figure.layout.yaxis.range
+    assert bottom == 2.88 and top < bottom
+    assert any(trace.marker.symbol == "triangle-up" for trace in figure.data)
+    assert "perfect at the top" in figure.layout.title.text
+
+
+def test_light_mode_switches_the_page_class_and_the_button():
+    from edgar_study.frontier.viewer import render_charts
+
+    frontier = render({}, theme="light")
+    charts = render_charts(_chart_wave(), _chart_grid(), theme="light")
+    for page in (frontier, charts):
+        assert 'class="light"' in page
+        assert "Dark mode" in page and 'data-theme-toggle="dark"' in page
+    assert "#f5f7fa" in charts
