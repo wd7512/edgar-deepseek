@@ -1,7 +1,7 @@
 # Frontier session status
 
 - Run: `results/runs/session-a`
-- Episodes: 82 of 180 planned
+- Episodes: 107 of 180 planned
 - Status: exploring
 - Distinct fitted equations: 280
 - Families: 280
