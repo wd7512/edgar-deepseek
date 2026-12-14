@@ -563,6 +563,7 @@ def args(output, **overrides):
         "temperature": None,
         "seed": 0,
         "graph": None,
+        "seed_ideas": None,
         "new_probability": 0.8,
         "finalize": False,
     }
@@ -790,3 +791,84 @@ def test_a_saved_graph_with_baseline_routes_can_be_reloaded():
     validate_graph(ideas)
     assert [idea.node for idea in ideas] == ["idea-1"]
     assert ideas[0].routes == (("double_gaussian",),)
+
+
+def _seed_harness(tmp_path, responses, seed, new_probability=0.0):
+    reply = json.dumps([{"equation": "b + a*cos(theta)", "initial": {"b": 2, "a": 1}}])
+
+    class Stub:
+        async def submit(self, batch, prompt):
+            return reply
+
+        async def retry(self, batch, prompt, history):
+            return reply
+
+    up = import_upstream(Path(__file__).resolve().parents[3])
+    angles = np.tile(np.linspace(0, 2 * np.pi, 48, endpoint=False), (10, 1))
+    return asyncio.run(
+        execute(
+            up,
+            Stub(),
+            (angles, responses),
+            (angles, responses),
+            tmp_path,
+            batches=1,
+            k=1,
+            starts=4,
+            new_probability=new_probability,
+            seed_ideas=(seed,),
+        )
+    )
+
+
+def test_a_seed_idea_joins_the_catalog_and_can_be_revisited(tmp_path):
+    from edgar_study.frontier.runner import Seed
+
+    angles = np.tile(np.linspace(0, 2 * np.pi, 48, endpoint=False), (10, 1))
+    seed = Seed(
+        Idea("edgar-peaky", "peak tips", "shape", "Give each flank its own width.", (), "root", "EDGAR peaky")
+    )
+    result = _seed_harness(tmp_path, 2 + np.cos(angles), seed)
+    event = result["episodes"][0]
+    assert (event["node"], event["mode"]) == ("edgar-peaky", "revisit")
+    assert "Revisit EDGAR peaky" in event["prompt"]
+    assert "edgar-peaky" in [row["node"] for row in result["graph"]]
+
+
+def test_a_seeded_equation_is_fitted_as_a_reference(tmp_path):
+    from edgar_study.frontier.runner import Seed
+
+    angle = np.tile(np.linspace(0, 2 * np.pi, 72, endpoint=False, dtype=np.float32), (10, 1))
+    response = (1 + 2 * np.exp(-0.5 * (np.arctan2(np.sin(angle - 1), np.cos(angle - 1)) / 0.5) ** 2)).astype(
+        np.float32
+    )
+    seed = Seed(
+        Idea(
+            "edgar-peaky", "peak tips", "shape", "Give each flank its own width.", (), "root", "EDGAR peaky"
+        ),
+        "b + a*exp(-0.5*(wrap(theta-m)/s)**2)",
+        {"b": 1, "a": 2, "m": 1, "s": 0.5},
+    )
+    result = _seed_harness(tmp_path, response, seed)
+    row = result["shortlist"]["edgar-peaky"]
+    assert row["equation"] == "b + a*exp(-0.5*(wrap(theta-m)/s)**2)"
+    assert row["exploration"]["mse"] < 0.01
+    assert row["parents"] == ["double_gaussian"]
+
+
+def test_seed_ideas_are_only_for_generated_searches():
+    from edgar_study.frontier.runner import Seed
+
+    seed = Seed(Idea("a", "peak", "shape", "Text.", (), "root", "A"))
+    with pytest.raises(ValueError, match="Seed ideas"):
+        asyncio.run(
+            execute(
+                None,
+                None,
+                (np.zeros((1, 4)), np.zeros((1, 4))),
+                (np.zeros((1, 4)), np.zeros((1, 4))),
+                Path("unused"),
+                ideas=(Idea("b", "peak", "shape", "Other."),),
+                seed_ideas=(seed,),
+            )
+        )

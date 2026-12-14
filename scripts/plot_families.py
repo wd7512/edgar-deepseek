@@ -1,6 +1,6 @@
 """Plot the best frontier equation against the double-Gaussian baselines.
 
-    uv run python scripts/plot_families.py --run results/runs/session-a --output experiments/symbfitrs-muse-session
+uv run python scripts/plot_families.py --run results/runs/session-a --output experiments/symbfitrs-muse-session
 """
 
 import argparse
@@ -23,9 +23,7 @@ from edgar_study.upstream import import_upstream
 
 def best_equation(wave):
     """The best reference equation from the shortlist, confirmed ones first."""
-    confirmed = {
-        row["node"] for row in wave.get("confirmation", []) if row.get("outcome") == "confirmed_fit"
-    }
+    confirmed = {row["node"] for row in wave.get("confirmation", []) if row.get("outcome") == "confirmed_fit"}
     rows = [
         {
             "node": node,
@@ -54,9 +52,7 @@ def plot(models, cohort, picks, path):
     for row_index, row in enumerate(models):
         for column, cell in enumerate(picks):
             axis = axes[row_index][column]
-            axis.scatter(
-                degrees[cell], np.asarray(y)[cell], s=7, color="#637b9b", alpha=0.35, linewidths=0
-            )
+            axis.scatter(degrees[cell], np.asarray(y)[cell], s=7, color="#637b9b", alpha=0.35, linewidths=0)
             curve = np.asarray(row["model"](grid, *row["params"][cell]))
             axis.plot(np.rad2deg(grid), curve, color=row["color"], lw=1.5)
             axis.set_xticks([0, 180, 360])
@@ -95,12 +91,27 @@ def main(argv=None):
     errors = per_cell_mse(equation.model, cohort[0], cohort[1], best.params)
     picks = np.argsort(errors)[np.linspace(0.1, 0.9, args.cells).astype(int)]
     models = [
-        {"name": f"Proposed family ({row['node']})", "model": equation.model, "params": best.params,
-         "mse": best.mse, "color": "#c2413b"},
-        {"name": "Double Gaussian baseline", "model": double.model, "params": double_params,
-         "mse": double_mse, "color": "#2f6f9f"},
-        {"name": "Peaky double Gaussian (EDGAR paper)", "model": paper_models.ai_model,
-         "params": paper.params, "mse": paper.mse, "color": "#3f8f5f"},
+        {
+            "name": f"Proposed family ({row['node']})",
+            "model": equation.model,
+            "params": best.params,
+            "mse": best.mse,
+            "color": "#c2413b",
+        },
+        {
+            "name": "Double Gaussian baseline",
+            "model": double.model,
+            "params": double_params,
+            "mse": double_mse,
+            "color": "#2f6f9f",
+        },
+        {
+            "name": "Peaky double Gaussian (EDGAR paper)",
+            "model": paper_models.ai_model,
+            "params": paper.params,
+            "mse": paper.mse,
+            "color": "#3f8f5f",
+        },
     ]
     print(f"Proposed family {row['node']}: {row['equation']}")
     for entry in models:

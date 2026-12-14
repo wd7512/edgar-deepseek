@@ -5,7 +5,7 @@ symbfitrs 0.3.4 (Python 3.12, macOS arm64, installed from PyPI). One model is an
 double generalized Gaussian where each lobe has independent left and right widths:
 
 ```python
-d = wrap(theta - centre)                     # circular distance, in [-pi, pi]
+d = wrap(theta - centre)  # circular distance, in [-pi, pi]
 width = where(d >= 0, width_right, width_left)
 peak = amplitude * exp(-0.5 * (abs(d) / width) ** exponent)
 ```

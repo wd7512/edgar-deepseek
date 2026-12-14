@@ -5,7 +5,7 @@ import fcntl
 import json
 import logging
 from collections import Counter
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from functools import cache, partial
 from pathlib import Path
 from typing import Any
@@ -43,6 +43,39 @@ MUSE_MODEL = "muse-ember-1.1"
 log = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class Seed:
+    """An idea injected into a generated search, optionally with an equation fitted as its reference."""
+
+    idea: Idea
+    equation: str | None = None
+    initial: dict = field(default_factory=dict)
+
+
+def read_seeds(rows):
+    """Seeds from a JSON list of idea rows, with optional 'equation' and 'initial' fields."""
+    seeds = []
+    for row in rows:
+        if row["node"] == BASELINE_ID:
+            continue
+        seeds.append(
+            Seed(
+                Idea(
+                    node=row["node"],
+                    branch=row.get("branch", "frontier"),
+                    mechanism=row.get("mechanism", ""),
+                    text=row["text"],
+                    routes=tuple(tuple(route) for route in row.get("routes", ())),
+                    lane=row.get("lane", "root" if not row.get("routes") else "frontier"),
+                    label=row.get("label", ""),
+                ),
+                row.get("equation"),
+                dict(row.get("initial") or {}),
+            )
+        )
+    return tuple(seeds)
+
+
 def _write(path, data):
     pending = path.with_suffix(".tmp")
     pending.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n")
@@ -70,6 +103,7 @@ async def execute(
     temperature=None,
     fitter=DEFAULT_FITTER,
     budget_ms=SYMBFIT_BUDGET_MS,
+    seed_ideas=(),
 ):
     """Explore rolling waves, then confirm a frozen shortlist; optionally select and test once.
 
@@ -81,7 +115,9 @@ async def execute(
     """
     discovery = ideas is None
     ideas = () if discovery else ideas
-    validate_graph(ideas)
+    if seed_ideas and not discovery:
+        raise ValueError("Seed ideas extend a generated search; a fixed catalog already lists its ideas.")
+    validate_graph((*ideas, *(seed.idea for seed in seed_ideas)))
     if not 0 <= new_probability <= 1:
         raise ValueError("New-idea probability must be between zero and one.")
     if min(batches, k, waves, starts) < 1:
@@ -95,6 +131,11 @@ async def execute(
     if path.exists() and not resume:
         raise FileExistsError(path)
     nodes = {i.node: i for i in ideas}
+    for entry in seed_ideas:
+        if entry.idea.node in nodes:
+            raise ValueError(f"Seed idea {entry.idea.node!r} is already in the catalog.")
+        nodes[entry.idea.node] = entry.idea
+    seeded = {entry.idea.node for entry in seed_ideas}
     references, metrics, attempts, depth, seen, exact = {}, {}, Counter(), Counter(), set(), {BASE}
     lineage = {}
     history: dict[str, list[bool]] = {}
@@ -106,8 +147,8 @@ async def execute(
         "seed": seed,
         "fit_protocol": "warm_multistart_v3",
         "idea_source": "generated" if discovery else "catalog",
-        "idea_catalog": [asdict(i) for i in ideas],
-        "graph": [baseline_node()],
+        "idea_catalog": [asdict(i) for i in ideas] + [asdict(seed.idea) for seed in seed_ideas],
+        "graph": [baseline_node()] + [{**asdict(seed.idea), "introduced_at": 0} for seed in seed_ideas],
         "planned_batches": batches * waves,
         "episodes": [],
         "confirmation": [],
@@ -208,9 +249,13 @@ async def execute(
         if discovery:
             replayed = {event["node"] for event in saved["episodes"]}
             saved["graph"] = [
-                row for row in saved["graph"] if row["node"] == BASELINE_ID or row["node"] in replayed
+                row
+                for row in saved["graph"]
+                if row["node"] == BASELINE_ID or row["node"] in replayed or row["node"] in seeded
             ]
-            saved["idea_catalog"] = [row for row in saved["idea_catalog"] if row["node"] in replayed]
+            saved["idea_catalog"] = [
+                row for row in saved["idea_catalog"] if row["node"] in replayed or row["node"] in seeded
+            ]
         wave = saved
         wave.pop("active_probe", None)
         wave["confirmation"] = []
@@ -265,6 +310,18 @@ async def execute(
 
     def measure_node(equation, cohort, parents):
         return measure(equation.model, solver(equation, tuple(parents)), cohort, max_iter)
+
+    for entry in seed_ideas:
+        if entry.equation is None:
+            continue
+        candidate = compile_equation({"equation": entry.equation, "initial": entry.initial})
+        seen.add(candidate.key)
+        exact.add(candidate.text.strip())
+        result = measure_node(candidate, explore, (BASELINE_ID,))
+        references[entry.idea.node], metrics[entry.idea.node] = candidate, result
+        lineage[entry.idea.node] = (BASELINE_ID,)
+        depth[entry.idea.branch] += 1
+        born.add(entry.idea.node)
 
     def evaluate(proposal, event, step, *, replaces=None, turn=0):
         """Compile, dedupe and fit one proposal; return None if it was fitted, else (reason, detail)."""
@@ -526,6 +583,7 @@ def _run(args, output):
     ideas = None
     if args.graph is not None:
         ideas = catalog_ideas(json.loads(args.graph.read_text()))
+    seeds = read_seeds(json.loads(args.seed_ideas.read_text())) if args.seed_ideas else ()
     if ideas is not None:
         validate_graph(ideas)
     if not 0 <= args.new_probability <= 1:
@@ -563,6 +621,9 @@ def _run(args, output):
         "finalize": args.finalize,
         "idea_source": "generated" if ideas is None else "catalog",
         "new_probability": args.new_probability if ideas is None else None,
+        "seed_ideas": [
+            {"node": seed.idea.node, "equation": seed.equation, "initial": seed.initial} for seed in seeds
+        ],
         "fitter": args.fitter,
         "fit_budget_ms": args.fit_budget_ms,
     }
@@ -603,6 +664,7 @@ def _run(args, output):
                 resume=args.resume,
                 fitter=args.fitter,
                 budget_ms=args.fit_budget_ms,
+                seed_ideas=seeds,
             )
         finally:
             await go.close()

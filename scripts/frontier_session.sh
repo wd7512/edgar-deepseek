@@ -20,6 +20,7 @@ WAVES=${WAVES:-30}
 STARTS=${STARTS:-10}
 K=${K:-4}
 NEW_PROBABILITY=${NEW_PROBABILITY:-0.8}
+SEED_IDEAS=${SEED_IDEAS:-}
 PATIENCE=${PATIENCE:-2}
 FIT_BUDGET_MS=${FIT_BUDGET_MS:-5}
 MODEL=${MODEL:-muse-ember-1.1}
@@ -102,6 +103,7 @@ while (( $(date -u +%s) < deadline )); do
       --fitter symbfitrs --fit-budget-ms "$FIT_BUDGET_MS" --starts "$STARTS"
       --batches "$BATCHES" --waves "$WAVES" --k "$K" --patience "$PATIENCE" --new-probability "$NEW_PROBABILITY" --seed "$run_seed")
     [[ -n "$GRAPH" ]] && args+=(--graph "$GRAPH")
+    [[ -n "$SEED_IDEAS" ]] && args+=(--seed-ideas "$SEED_IDEAS")
     if [[ -f "$RUN/wave.json" ]]; then args+=(--resume); else rm -rf "$RUN"; fi
     uv run edgar $args >> "$LOG_DIR/runner.log" 2>&1 &
     main_pid=$!

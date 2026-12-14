@@ -249,6 +249,12 @@ def main():
     frontier.add_argument(
         "--fit-budget-ms", type=float, default=5.0, help="Per-start time budget for symbfitrs."
     )
+    frontier.add_argument(
+        "--seed-ideas",
+        type=Path,
+        default=None,
+        help="JSON idea rows to inject into a generated search, each with an optional equation.",
+    )
     frontier.add_argument("--finalize", action="store_true", help="Use selection and locked-test cells once.")
     frontier.set_defaults(func=lambda args: _load("frontier.runner", "run")(args))
 
