@@ -136,6 +136,12 @@ def write_markdown(path, table, interpretations, limit=40):
 def write_status(path, wave, table, interpretations, run):
     planned = wave.get("planned_batches")
     done = len(wave.get("episodes", []))
+    baseline = wave.get("baseline_exploration") or {}
+    mechanisms = {row.get("mechanism") for row in wave.get("idea_catalog", []) if row.get("mechanism")}
+    counts = {}
+    for family in table:
+        counts[family["parameters"]] = counts.get(family["parameters"], 0) + 1
+    best = min((family["best_score"] for family in table if family["best_score"] is not None), default=None)
     lines = [
         "# Frontier session status",
         "",
@@ -144,17 +150,18 @@ def write_status(path, wave, table, interpretations, run):
         f"- Status: {wave.get('status')}",
         f"- Distinct fitted equations: {sum(len(family['equations']) for family in table)}",
         f"- Families: {len(table)}",
+        f"- Distinct idea mechanisms: {len(mechanisms)}",
+        f"- Families per parameter count: {dict(sorted(counts.items()))}",
         f"- Interpreted equations: {len(interpretations)}",
-        "",
-        "## Best equations",
-        "",
     ]
+    if best is not None and baseline.get("score") is not None:
+        lines.append(f"- Best family score: {best:.4f} (double-Gaussian baseline {baseline['score']:.4f})")
+    lines += ["", "## Best equations", ""]
     for family in table[:15]:
         lines.append(
             f"- MSE {family['best_mse']:.5f}, {family['parameters']} parameters: `{family['best_equation']}`"
         )
     lines.append("")
-    baseline = wave.get("baseline_exploration") or {}
     if baseline:
         lines.append(f"Double-Gaussian baseline MSE: {baseline.get('mse'):.5f}")
         lines.append("")
