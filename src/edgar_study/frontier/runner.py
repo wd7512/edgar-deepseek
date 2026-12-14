@@ -28,14 +28,18 @@ from edgar_study.frontier.ideas import (
 )
 from edgar_study.frontier.images import ParentFit, prepare_images
 from edgar_study.frontier.prompts import generated_prompt, idea_prompt, tool_note
-from edgar_study.frontier.protocol import STARTS, solve
+from edgar_study.frontier.protocol import DEFAULT_FITTER, STARTS, SYMBFIT_BUDGET_MS, solve
 from edgar_study.frontier.replies import InvalidReply, decode, decode_json, equation_list
 from edgar_study.frontier.seed import BASE, BASE_NAMES, BASE_PROBES, BASELINE_ID, baseline_node
 from edgar_study.frontier.warm import Parent, declared_probes, warm_start
 from edgar_study.go_client import GoClient, Ledger, fetch_models, is_free, load_key
+from edgar_study.muse_client import MuseClient
+from edgar_study.muse_client import fetch_models as fetch_muse_models
+from edgar_study.muse_client import load_key as load_muse_key
 from edgar_study.upstream import import_upstream
 
 MODEL = "hy4-flash-free"
+MUSE_MODEL = "muse-ember-1.1"
 log = logging.getLogger(__name__)
 
 
@@ -64,6 +68,8 @@ async def execute(
     starts=STARTS,
     patience=PATIENCE,
     temperature=None,
+    fitter=DEFAULT_FITTER,
+    budget_ms=SYMBFIT_BUDGET_MS,
 ):
     """Explore rolling waves, then confirm a frozen shortlist; optionally select and test once.
 
@@ -115,6 +121,8 @@ async def execute(
         "starts": starts,
         "patience": patience,
         "finalize": final is not None,
+        "fitter": fitter,
+        "fit_budget_ms": budget_ms,
     }
     if discovery:
         config["new_probability"] = new_probability
@@ -209,7 +217,7 @@ async def execute(
         wave["status"] = "exploring"
     wave["config"] = config
     _write(path, wave)
-    baseline_fit = double_gaussian_parent(up, starts)
+    baseline_fit = double_gaussian_parent(up, starts, fitter, budget_ms)
     if "baseline_exploration" not in wave:
         wave["baseline_exploration"] = measure(baseline_fit.model, baseline_fit.solve, explore, max_iter)
     explored.update(wave["baseline_exploration"])
@@ -233,7 +241,15 @@ async def execute(
     def solver(equation, parents):
         def fit(cohort, max_iter):
             warm = warm_start(equation, [parent_link(p) for p in parents], cohort, max_iter)
-            return solve(equation, cohort, max_iter, starts=starts, warm=warm)
+            return solve(
+                equation,
+                cohort,
+                max_iter,
+                starts=starts,
+                warm=warm,
+                fitter=fitter,
+                budget_ms=budget_ms,
+            )
 
         return fit
 
@@ -507,9 +523,15 @@ def _run(args, output):
         raise SystemExit("--new-probability must be between zero and one.")
     if args.temperature is not None and not args.temperature > 0:
         raise SystemExit("--temperature must be positive.")
-    entry = fetch_models(load_key()).get(MODEL)
-    if not entry or not is_free(entry) or "image/png" not in entry["modalities"]["input"]:
-        raise SystemExit(f"{MODEL} is not confirmed free with PNG support.")
+    provider = getattr(args, "provider", "go")
+    model = getattr(args, "model", None) or (MUSE_MODEL if provider == "muse" else MODEL)
+    if provider == "muse":
+        if model not in fetch_muse_models(load_muse_key()):
+            raise SystemExit(f"{model} is not served by the Muse API.")
+    else:
+        entry = fetch_models(load_key()).get(model)
+        if not entry or not is_free(entry) or "image/png" not in entry["modalities"]["input"]:
+            raise SystemExit(f"{model} is not confirmed free with PNG support.")
     up = import_upstream(args.upstream.resolve())
     fitting.install(up["hypothesis_engine"], "lm-bounded")
     response, angles, sha = load_dataset(args.dataset, up["utils"].extract_stimulus_related_response)
@@ -517,7 +539,8 @@ def _run(args, output):
     explore, confirm = discovery_partition(groups)
     manifest = {
         "dataset_sha256": sha,
-        "model": MODEL,
+        "provider": provider,
+        "model": model,
         "seed": args.seed,
         "discovery_partition_seed": DISCOVERY_PARTITION_SEED,
         "exploration_cells": indices["eligible_cell_ids"][explore].tolist(),
@@ -531,6 +554,8 @@ def _run(args, output):
         "finalize": args.finalize,
         "idea_source": "generated" if ideas is None else "catalog",
         "new_probability": args.new_probability if ideas is None else None,
+        "fitter": args.fitter,
+        "fit_budget_ms": args.fit_budget_ms,
     }
     manifest_path = output / "manifest.json"
     if args.resume:
@@ -543,7 +568,11 @@ def _run(args, output):
         return x[rows], y[rows]
 
     async def wave():
-        go = GoClient(output, Ledger(output / "spend.jsonl"), output.name, [MODEL], max_tokens=8192)
+        go = (
+            MuseClient(output, output.name, model=model, max_tokens=8192)
+            if provider == "muse"
+            else GoClient(output, Ledger(output / "spend.jsonl"), output.name, [model], max_tokens=8192)
+        )
         try:
             final = (cohort(groups["selection"]), cohort(groups["locked_test"])) if args.finalize else None
             return await execute(
@@ -563,6 +592,8 @@ def _run(args, output):
                 patience=args.patience,
                 temperature=args.temperature,
                 resume=args.resume,
+                fitter=args.fitter,
+                budget_ms=args.fit_budget_ms,
             )
         finally:
             await go.close()

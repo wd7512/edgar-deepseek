@@ -7,15 +7,33 @@ import jax.numpy as jnp
 import numpy as np
 
 from edgar_study.frontier.images import ParentFit
-from edgar_study.frontier.protocol import STARTS, predict, solve_model, split_trials
-from edgar_study.frontier.seed import BASELINE_ID
+from edgar_study.frontier.protocol import (
+    DEFAULT_FITTER,
+    STARTS,
+    SYMBFIT_BUDGET_MS,
+    predict,
+    solve_model,
+    split_trials,
+)
+from edgar_study.frontier.seed import BASE, BASE_NAMES, BASELINE_ID
+
+BASELINE_BOUNDS = {
+    "m": (0.0, 2 * math.pi),
+    "b": (0.0, None),
+    "a1": (0.0, None),
+    "a2": (0.0, None),
+    "s": (0.01, None),
+}
 
 
-def double_gaussian_parent(up, starts=STARTS):
+def double_gaussian_parent(up, starts=STARTS, fitter=DEFAULT_FITTER, budget_ms=SYMBFIT_BUDGET_MS):
     """The starting equation, fitted under the same protocol as every candidate."""
     seeds = up["seed_programs"]
     model, estimator = seeds.neuron_model_2_jax, seeds.parameter_estimator_2
-    return ParentFit(BASELINE_ID, model, estimator, partial(solve_model, model, estimator, starts=starts))
+    options = {"starts": starts, "fitter": fitter}
+    if fitter == "symbfitrs":
+        options.update(expression=BASE, names=BASE_NAMES, budget_ms=budget_ms, bounds=BASELINE_BOUNDS)
+    return ParentFit(BASELINE_ID, model, estimator, partial(solve_model, model, estimator, **options))
 
 
 def measure(model, solve, cohort, max_iter):

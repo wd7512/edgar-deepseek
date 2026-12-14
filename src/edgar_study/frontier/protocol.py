@@ -16,6 +16,7 @@ import numpy as np
 
 from edgar_study import fitting
 from edgar_study.datasets import TRIAL_SEED
+from edgar_study.frontier import symbfit
 from edgar_study.upstream import MSE_SCALE, PENALTY
 
 STARTS = 5
@@ -23,6 +24,9 @@ JITTER = fitting.MULTISTART_SCALE
 RELATIVE_STEP = True
 PRUNE_AFTER = None
 GUARD = True
+FITTERS = ("lm-bounded", "symbfitrs")
+DEFAULT_FITTER = "lm-bounded"
+SYMBFIT_BUDGET_MS = 5.0
 
 
 class Fit(NamedTuple):
@@ -64,6 +68,17 @@ def jittered_starts(start, xt, yt, starts, seed, scale):
     return np.concatenate([start[None], jittered.astype(start.dtype)])
 
 
+def _training_cost(model, xt, yt, params):
+    """Each start's mean squared training error per cell, in the model's own float32 arithmetic."""
+    params = jnp.asarray(params, dtype=jnp.float32)
+    xt, yt = jnp.asarray(xt), jnp.asarray(yt)
+
+    def one_start(p):
+        return jax.vmap(lambda row, xc, yc: jnp.mean((model(xc, *row) - yc) ** 2))(p, xt, yt)
+
+    return np.asarray(jax.vmap(one_start)(params))
+
+
 def fit_training(
     model,
     estimator,
@@ -77,6 +92,11 @@ def fit_training(
     relative_step=RELATIVE_STEP,
     prune_after=PRUNE_AFTER,
     guard=GUARD,
+    fitter=DEFAULT_FITTER,
+    expression=None,
+    names=None,
+    budget_ms=SYMBFIT_BUDGET_MS,
+    bounds=None,
 ):
     """Fit `model` to training trials only and return each cell's parameters.
 
@@ -86,7 +106,12 @@ def fit_training(
     Starts are the estimator's start plus seeded jitter. `warm` (cells, parameters), when given, replaces
     the last jittered start, so the other starts are the same ones a cold fit with one fewer start would
     use. It is ignored when only one start is allowed.
+
+    With `fitter="symbfitrs"`, the same starts are fitted by symbfitrs, which needs the equation's
+    `expression` text and the parameter order `names` of the starts.
     """
+    if fitter not in FITTERS:
+        raise ValueError(f"Unknown fitter {fitter!r}.")
     xt, yt = np.asarray(xt), np.asarray(yt)
     start = np.stack([np.asarray(estimator(xt[i], yt[i]), dtype=np.float32) for i in range(len(xt))])
     candidates = jittered_starts(start, xt, yt, starts, seed, JITTER)
@@ -95,6 +120,18 @@ def fit_training(
         if warm.shape != start.shape:
             raise ValueError(f"Warm start has shape {warm.shape}, expected {start.shape}.")
         candidates[-1] = warm
+    if fitter == "symbfitrs":
+        if expression is None or names is None:
+            raise ValueError("The symbfitrs fitter needs the equation's expression and parameter names.")
+        fitted = symbfit.fit_candidates(
+            expression, names, xt, yt, candidates, budget_ms=budget_ms, bounds=bounds
+        )
+        pool = np.concatenate([candidates, fitted], axis=0)
+        costs = _training_cost(model, xt, yt, pool)
+        costs = np.where(np.isfinite(costs), costs, np.inf)
+        best = np.argmin(costs, axis=0)
+        chosen = np.take_along_axis(pool, best[None, :, None], axis=0)[0]
+        return np.where(np.isfinite(costs[best, np.arange(costs.shape[1])])[:, None], chosen, candidates[0])
     band = fitting.response_band(yt) if guard else None
     if prune_after is not None:
         return fitting.fit_pruned(
@@ -112,7 +149,21 @@ def fit_training(
     ).params
 
 
-def fit_model(model, estimator, cohort, max_iter, *, starts=STARTS, seed=0, warm=None):
+def fit_model(
+    model,
+    estimator,
+    cohort,
+    max_iter,
+    *,
+    starts=STARTS,
+    seed=0,
+    warm=None,
+    fitter=DEFAULT_FITTER,
+    expression=None,
+    names=None,
+    budget_ms=SYMBFIT_BUDGET_MS,
+    bounds=None,
+):
     """Fit `model` to every cell's training trials under `fit_training`; score on held-out trials."""
     x, y = cohort
     train, held = split_trials(x)
@@ -127,6 +178,11 @@ def fit_model(model, estimator, cohort, max_iter, *, starts=STARTS, seed=0, warm
             starts=starts,
             seed=seed,
             warm=warm,
+            fitter=fitter,
+            expression=expression,
+            names=names,
+            budget_ms=budget_ms,
+            bounds=bounds,
         )
     )
     count = int(params.shape[1])
@@ -170,6 +226,8 @@ def fit_equation(equation, cohort, max_iter, **options):
     """Fit a compiled equation under the shared protocol; parameters come back in its declared order."""
     model, estimator = canonical(equation)
     warm = _in_canonical_order(equation, options.pop("warm", None))
+    options.setdefault("expression", equation.text)
+    options.setdefault("names", equation.canonical_names)
     result = fit_model(model, estimator, cohort, max_iter, warm=warm, **options)
     return result._replace(params=_in_declared_order(equation, result.params))
 
@@ -177,6 +235,8 @@ def fit_equation(equation, cohort, max_iter, **options):
 def fit_equation_training(equation, xt, yt, max_iter, *, warm=None, **options):
     """`fit_training` for a compiled equation; `warm` and the result are in its declared order."""
     model, estimator = canonical(equation)
+    options.setdefault("expression", equation.text)
+    options.setdefault("names", equation.canonical_names)
     params = fit_training(
         model, estimator, xt, yt, max_iter, warm=_in_canonical_order(equation, warm), **options
     )
