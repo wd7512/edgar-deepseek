@@ -104,13 +104,14 @@ def pareto_front(rows):
     return front
 
 
-def plot(series, baselines, path, cap, points=()):
+def plot(series, baselines, path, cap, floor, points=()):
     figure = Figure(figsize=(10, 6), layout="constrained")
     axis = figure.subplots()
     for index, (label, rows) in enumerate(series.items()):
         color = COLORS[index % len(COLORS)]
-        shown = [row for row in rows if row["mse"] <= cap]
+        shown = [row for row in rows if floor <= row["mse"] <= cap]
         clipped = [row for row in rows if row["mse"] > cap]
+        outside = [row for row in rows if row["mse"] < floor]
         axis.scatter(
             [row["complexity"] for row in shown],
             [row["mse"] for row in shown],
@@ -130,8 +131,19 @@ def plot(series, baselines, path, cap, points=()):
                 alpha=0.4,
                 linewidths=0,
             )
+        if outside:
+            axis.scatter(
+                [row["complexity"] for row in outside],
+                [floor] * len(outside),
+                s=16,
+                marker="v",
+                color=color,
+                alpha=0.4,
+                linewidths=0,
+            )
     for label, value, style in baselines:
-        axis.axhline(value, color=style[0], linestyle=style[1], lw=1.4, label=f"{label} ({value:.5f})")
+        arrow = " ↑" if value < floor else (" ↓" if value > cap else "")
+        axis.axhline(value, color=style[0], linestyle=style[1], lw=1.4, label=f"{label} ({value:.5f}){arrow}")
     for label, position, value, marker, color in points:
         axis.scatter([position], [value], s=90, marker=marker, color=color, zorder=5, label=label)
     front = pareto_front([row for rows in series.values() for row in rows])
@@ -146,12 +158,13 @@ def plot(series, baselines, path, cap, points=()):
     )
     axis.set_xlabel("complexity  X.YYY = parameters . extra structure")
     axis.set_ylabel("held-out MSE (0 = perfect, at the top)")
-    axis.set_ylim(cap + 0.05, min(row["mse"] for rows in series.values() for row in rows) - 0.02)
+    axis.set_ylim(cap + 0.05, floor)
     clipped = sum(1 for rows in series.values() for row in rows if row["mse"] > cap)
+    outside = sum(1 for rows in series.values() for row in rows if row["mse"] < floor)
     axis.text(
         0.99,
         0.02,
-        f"triangles: {clipped} equations above {cap:.2f}, plotted at the top edge",
+        f"triangles: {clipped} equations above {cap:.2f} and {outside} below {floor:.2f}, plotted at the edges",
         transform=axis.transAxes,
         ha="right",
         fontsize=7,
@@ -171,6 +184,7 @@ def main(argv=None):
     parser.add_argument("--upstream", type=Path, default=Path("."))
     parser.add_argument("--seed", type=Path, default=Path("experiments/seeds/edgar-peaky.json"))
     parser.add_argument("--starts", type=int, default=10)
+    parser.add_argument("--mse-min", type=float, default=None, help="Zoom the MSE axis to this floor.")
     args = parser.parse_args(argv)
     up = import_upstream(args.upstream.resolve())
     response, angles, _ = load_dataset(args.dataset, up["utils"].extract_stimulus_related_response)
@@ -204,6 +218,9 @@ def main(argv=None):
         ],
         args.output / "complexity.png",
         cap=baseline + 0.65,
+        floor=args.mse_min
+        if args.mse_min is not None
+        else min(row["mse"] for rows in series.values() for row in rows) - 0.02,
         points=(
             ("EDGAR seed equation", seed_complexity, edgar, "*", "#c2413b"),
             ("double Gaussian", complexity(DOUBLE_GAUSSIAN, 5), baseline, "D", "#2f6f9f"),
