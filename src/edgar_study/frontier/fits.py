@@ -55,5 +55,6 @@ def measure(model, solve, cohort, max_iter):
         "mse": mse,
         "training_mse": training_mse,
         "parameters": count,
+        "mean_parameters": [float(value) for value in np.mean(np.asarray(params), axis=0)],
         "angle_mse": [float(errors[bins == i].mean()) if (bins == i).any() else None for i in range(12)],
     }

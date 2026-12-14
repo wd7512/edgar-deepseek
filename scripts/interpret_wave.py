@@ -18,6 +18,7 @@ The stimulus angle is theta in radians; each equation predicts a cell's response
 
 Equation: {equation}
 Declared parameters and their starting values: {initial}
+Fitted parameters (mean over cells): {fitted}
 Free parameters after fitting: {count}
 Held-out mean squared error: {mse:.5f} (a double-Gaussian baseline is about 0.003)
 
@@ -102,9 +103,17 @@ async def interpret(run, output, model, limit):
     try:
         for row in rows:
             metrics = row["metrics"]
+            mean = metrics.get("mean_parameters")
             prompt = PROMPT.format(
                 equation=row["equation"],
                 initial=json.dumps(row["initial"]),
+                fitted=(
+                    json.dumps(
+                        {name: round(value, 4) for name, value in zip(row["initial"], mean, strict=False)}
+                    )
+                    if mean
+                    else "not recorded"
+                ),
                 count=metrics.get("parameters", "unknown"),
                 mse=float(metrics.get("mse") or float("nan")),
             )

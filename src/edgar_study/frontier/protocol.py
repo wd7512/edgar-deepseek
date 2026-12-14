@@ -222,6 +222,12 @@ def _in_declared_order(equation, params):
     return params[:, [equation.canonical_names.index(name) for name in equation.initial]]
 
 
+def _response_scale(y):
+    values = np.abs(np.asarray(y))
+    finite = values[np.isfinite(values)]
+    return float(finite.max()) if finite.size else 0.0
+
+
 def fit_equation(equation, cohort, max_iter, **options):
     """Fit a compiled equation under the shared protocol; parameters come back in its declared order."""
     model, estimator = canonical(equation)
@@ -229,7 +235,9 @@ def fit_equation(equation, cohort, max_iter, **options):
     options.setdefault("expression", equation.text)
     options.setdefault("names", equation.canonical_names)
     if options.get("fitter", DEFAULT_FITTER) == "symbfitrs" and "bounds" not in options:
-        options["bounds"] = symbfit.start_bounds(equation.canonical_names, equation.initial)
+        options["bounds"] = symbfit.start_bounds(
+            equation.canonical_names, equation.initial, scale=_response_scale(cohort[1])
+        )
     result = fit_model(model, estimator, cohort, max_iter, warm=warm, **options)
     return result._replace(params=_in_declared_order(equation, result.params))
 
@@ -240,7 +248,9 @@ def fit_equation_training(equation, xt, yt, max_iter, *, warm=None, **options):
     options.setdefault("expression", equation.text)
     options.setdefault("names", equation.canonical_names)
     if options.get("fitter", DEFAULT_FITTER) == "symbfitrs" and "bounds" not in options:
-        options["bounds"] = symbfit.start_bounds(equation.canonical_names, equation.initial)
+        options["bounds"] = symbfit.start_bounds(
+            equation.canonical_names, equation.initial, scale=_response_scale(yt)
+        )
     params = fit_training(
         model, estimator, xt, yt, max_iter, warm=_in_canonical_order(equation, warm), **options
     )
