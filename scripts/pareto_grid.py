@@ -153,6 +153,8 @@ def main(argv=None):
         default=None,
         help="charts.json path (default: beside the first run's wave.json).",
     )
+    parser.add_argument("--grid-rows", type=int, default=5, help="Pareto equations in the neuron grid.")
+    parser.add_argument("--seed", type=Path, default=Path("experiments/seeds/edgar-peaky.json"))
     args = parser.parse_args(argv)
     up = import_upstream(args.upstream.resolve())
     response, angles, _ = load_dataset(args.dataset, up["utils"].extract_stimulus_related_response)
