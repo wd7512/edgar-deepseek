@@ -29,7 +29,14 @@ from edgar_study.datasets import (
     prepare,
 )
 from edgar_study.frontier.grammar import Equation, compile_equation
-from edgar_study.frontier.protocol import RELATIVE_STEP, STARTS, fit_equation_training, predict, split_trials
+from edgar_study.frontier.protocol import (
+    RELATIVE_STEP,
+    STARTS,
+    SYMBFIT_BUDGET_MS,
+    fit_equation_training,
+    predict,
+    split_trials,
+)
 from edgar_study.frontier.warm import Parent, declared_probes, verified_map
 from edgar_study.upstream import import_upstream
 
@@ -107,10 +114,30 @@ def protocol_fitter(starts=STARTS, max_iter=fitting.LM_ITERATIONS, relative_step
     return fit
 
 
+def symbfit_fitter(starts=STARTS, budget_ms=SYMBFIT_BUDGET_MS):
+    """The frontier's symbfitrs fitting path on training trials."""
+
+    def fit(equation, xt, yt, warm):
+        return fit_equation_training(
+            equation,
+            xt,
+            yt,
+            fitting.LM_ITERATIONS,
+            starts=starts,
+            warm=warm,
+            fitter="symbfitrs",
+            budget_ms=budget_ms,
+        )
+
+    return fit
+
+
 FITTERS = {
     "protocol": Fitter(protocol_fitter()),
     "warm": Fitter(protocol_fitter(), warm=True),
     "single": Fitter(protocol_fitter(starts=1)),
+    "symbfitrs": Fitter(symbfit_fitter()),
+    "symbfitrs-warm": Fitter(symbfit_fitter(), warm=True),
     **{
         f"pruned-{n}{suffix}": Fitter(protocol_fitter(prune_after=n), warm=bool(suffix))
         for n in (5, 10, 20)
