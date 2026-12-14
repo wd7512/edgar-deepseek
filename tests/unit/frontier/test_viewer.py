@@ -1,6 +1,47 @@
 from edgar_study.frontier.viewer import render
 
 
+def test_large_frontier_has_searchable_cards_and_exact_route_links():
+    graph = [{"node": str(i), "text": f"Idea {i}", "routes": []} for i in range(40)]
+    graph[-1]["routes"] = [["0", "1"], ["2"]]
+    page = render({"graph": graph})
+    assert 'type="search"' in page
+    assert 'class="graph"' not in page
+    assert page.count('data-card="') == 40
+    assert 'data-jump="39"' in page
+    assert 'data-jump="0">Idea 0</button> AND ' in page
+
+
+def test_whole_map_has_a_distinct_position_for_every_idea_and_marks_frontier_probes():
+    import re
+
+    wave = _chart_wave()
+    wave["graph"] = [
+        {"node": f"idea-{i}", "text": str(i), "routes": [[f"idea-{i - 1}"]] if i else []} for i in range(1000)
+    ]
+    page = render(wave)
+    assert len(set(re.findall(r'cx="(\d+)" cy="(\d+)"', page))) == 1000
+    assert 'class="vertex pareto current" data-vertex="idea-1"' in page
+    assert page.count('class="vertex pareto') == 1
+    assert 'class="vertex pareto' not in render(wave, 0)
+
+
+def test_front_points_use_equation_identity_and_grid_data_is_shared():
+    from edgar_study.frontier.viewer import _pareto_figure, render_charts
+
+    grid = _chart_grid()
+    grid["rows"][0]["equation"] = "b + a*cos(theta)"
+    grid["observed"][0]["y"][0] = 123.456789
+    grid["rows"] *= 8
+    figure = _pareto_figure(_chart_wave(), grid)
+    front = next(trace for trace in figure.data if trace.mode == "lines+markers")
+    assert front.customdata[0] == "b + a*cos(theta)"
+    page = render_charts(_chart_wave(), grid)
+    assert page.count("123.456789") == 1
+    assert 'data-baseline="double Gaussian"' in page
+    assert 'data-baseline="EDGAR paper model"' in page
+
+
 def test_replay_shows_alternative_routes_without_node_status_labels():
     wave = {
         "status": "complete",
@@ -244,7 +285,7 @@ def test_the_charts_tab_shows_the_pareto_scatter_first_and_then_the_neuron_grid(
     assert "a row" in page and "Neuron 22" in page
     assert "double Gaussian 2.8600" in page and "EDGAR paper model 2.8381" in page
     assert 'href="/charts"' in page and 'href="/"' in page
-    assert "/plotly.js" in page
+    assert "<script src=" not in page and "fetch(" not in page
 
 
 def test_the_charts_tab_explains_a_missing_neuron_grid():

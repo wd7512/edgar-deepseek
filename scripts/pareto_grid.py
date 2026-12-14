@@ -112,7 +112,9 @@ def grid_subset(front, count):
     """Keep the ends of the Pareto front and the steps with the largest MSE drops between them."""
     if len(front) <= count:
         return list(front)
-    drops = sorted(range(1, len(front)), key=lambda i: front[i - 1]["mse"] - front[i]["mse"], reverse=True)
+    drops = sorted(
+        range(1, len(front) - 1), key=lambda i: front[i - 1]["mse"] - front[i]["mse"], reverse=True
+    )
     keep = {0, len(front) - 1, *drops[: count - 2]}
     return [front[i] for i in sorted(keep)]
 
@@ -153,7 +155,7 @@ def main(argv=None):
         default=None,
         help="charts.json path (default: beside the first run's wave.json).",
     )
-    parser.add_argument("--grid-rows", type=int, default=5, help="Pareto equations in the neuron grid.")
+    parser.add_argument("--grid-rows", type=int, default=5, help="Pareto rows in the PNG and collapsed grid.")
     parser.add_argument("--seed", type=Path, default=Path("experiments/seeds/edgar-peaky.json"))
     args = parser.parse_args(argv)
     up = import_upstream(args.upstream.resolve())
@@ -171,7 +173,8 @@ def main(argv=None):
     for name, values in zip(FEATURES, features[picks].T, strict=True):
         print(f"  {name:11s} min {values.min():.3f} max {values.max():.3f}")
 
-    front = grid_subset(pareto_front(collect(args.run)), args.grid_rows)
+    front = pareto_front(collect(args.run))
+    default = {item["equation"] for item in grid_subset(front, args.grid_rows)}
     rows = []
     for item in front:
         equation = compile_equation({"equation": item["equation"], "initial": item["initial"]})
@@ -180,6 +183,7 @@ def main(argv=None):
             {
                 "name": f"{item['complexity']:.2f} · {item['parameters']}p · {result.mse:.4f}",
                 "equation": item["equation"],
+                "expanded_only": item["equation"] not in default,
                 "model": equation.model,
                 "params": result.params,
                 "mse": result.mse,
@@ -209,7 +213,8 @@ def main(argv=None):
     for row in rows:
         print(f"{row['mse']:.5f}  {row['name']}")
     args.output.mkdir(parents=True, exist_ok=True)
-    plot(rows, cohort, picks, args.output / "pareto_grid.png")
+    preview = [row for row in rows if not row.get("expanded_only")]
+    plot(preview, cohort, picks, args.output / "pareto_grid.png")
 
     grid = np.linspace(0, 2 * np.pi, 121)
     charts = {
@@ -226,6 +231,7 @@ def main(argv=None):
             {
                 "name": row["name"],
                 "equation": row.get("equation", ""),
+                "expanded_only": row.get("expanded_only", False),
                 "mse": row["mse"],
                 "color": row["color"],
                 "curves": [
