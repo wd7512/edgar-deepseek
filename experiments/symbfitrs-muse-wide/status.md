@@ -1,13 +1,13 @@
 # Frontier session status
 
 - Run: `results/runs/wide-b`
-- Episodes: 81 of 320 planned
+- Episodes: 85 of 320 planned
 - Status: exploring
-- Distinct fitted equations: 283
-- Families: 283
+- Distinct fitted equations: 296
+- Families: 296
 - Distinct idea mechanisms: 9
-- Families per parameter count: {6: 23, 7: 44, 8: 60, 9: 41, 10: 26, 11: 33, 12: 56}
-- Interpreted equations: 90
+- Families per parameter count: {5: 1, 6: 23, 7: 49, 8: 61, 9: 45, 10: 28, 11: 33, 12: 56}
+- Interpreted equations: 96
 - Best family score: 28.3902 (double-Gaussian baseline 28.6520)
 
 ## Best equations
@@ -25,8 +25,8 @@
 - MSE 2.83369, 12 parameters: `b + a1*exp(k1*exp(q*sin(theta-m))*(cos(theta-m)-1)) - as1*exp(ks1*exp(q*sin(theta-m))*(cos(theta-m)-1)) + a2*exp(k2*exp(q*sin(theta-m-pi-d))*(cos(theta-m-pi-d)-1)) - as2*exp(ks2*exp(q*sin(theta-m-pi-d))*(cos(theta-m-pi-d)-1))`
 - MSE 2.83401, 9 parameters: `b + a1*exp(k1*(cos(theta-m)-1)) - as1*(1+cos(theta-m))/2 + a2*exp(k2*(cos(theta-m-pi-d)-1)) - as2*(1+cos(theta-m-pi-d))/2`
 - MSE 2.83433, 9 parameters: `b + a1*(1+t1*sin(theta-m))*exp(k1*(cos(theta-m)-1)) + a2*(1+t2*sin(theta-m-pi-d))*exp(k2*(cos(theta-m-pi-d)-1))`
+- MSE 2.83646, 9 parameters: `b + exp(c0 + c1*cos(theta-m-p1) + c2*cos(2*(theta-m-p2)) + c3*cos(3*(theta-m-p3)))`
 - MSE 2.83729, 7 parameters: `b + a1*exp(k1*(cos(theta-m)-1)) + a2*exp(k2*(cos(theta-m-pi-d)-1))`
-- MSE 2.84223, 12 parameters: `b + a1*exp(k1*(cos(theta-m)-1)) - as1*exp(ks1*exp(q*sin(theta-m))*(cos(theta-m)-1)) + a2*exp(k2*(cos(theta-m-pi-d)-1)) - as2*exp(ks2*exp(q*sin(theta-m-pi-d))*(cos(theta-m-pi-d)-1))`
 
 Double-Gaussian baseline MSE: 2.86020
 
