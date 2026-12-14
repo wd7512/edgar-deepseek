@@ -7,7 +7,7 @@
 - Families: 283
 - Distinct idea mechanisms: 9
 - Families per parameter count: {6: 23, 7: 44, 8: 60, 9: 41, 10: 26, 11: 33, 12: 56}
-- Interpreted equations: 78
+- Interpreted equations: 84
 - Best family score: 28.3902 (double-Gaussian baseline 28.6520)
 
 ## Best equations
