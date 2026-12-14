@@ -1,12 +1,12 @@
 # Frontier session status
 
 - Run: `results/runs/session-a`
-- Episodes: 76 of 180 planned
+- Episodes: 82 of 180 planned
 - Status: exploring
-- Distinct fitted equations: 261
-- Families: 261
+- Distinct fitted equations: 280
+- Families: 280
 - Distinct idea mechanisms: 8
-- Families per parameter count: {6: 17, 7: 32, 8: 34, 9: 49, 10: 32, 11: 49, 12: 48}
+- Families per parameter count: {6: 21, 7: 34, 8: 37, 9: 51, 10: 32, 11: 52, 12: 53}
 - Interpreted equations: 49
 - Best family score: 28.3872 (double-Gaussian baseline 28.6527)
 
@@ -14,7 +14,11 @@
 
 - MSE 2.82972, 9 parameters: `b + a1*exp(k1*(cos(theta-m1)-1)*(1+q1*sin(theta-m1))) + a2*exp(k2*(cos(theta-m2)-1)*(1+q2*sin(theta-m2)))`
 - MSE 2.84599, 7 parameters: `b + a1*exp(k1*(cos(theta-m)-1)) + a2*exp(k2*(cos(theta-m-d)-1))`
+- MSE 2.84830, 8 parameters: `b + c*cos(theta-p) + d*cos(theta-p)**3 + a1*exp(-wrap(theta-m)**2/(2*s**2)) + a2*exp(-wrap(theta-m-pi)**2/(2*s**2))`
+- MSE 2.85017, 6 parameters: `b+(a1*exp(-wrap(theta-m)**2/(2*s**2))+a2*exp(-wrap(theta-m-pi)**2/(2*s**2)))/sqrt(1+(q*(a1*exp(-wrap(theta-m)**2/(2*s**2))+a2*exp(-wrap(theta-m-pi)**2/(2*s**2))))**2)`
 - MSE 2.85148, 9 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m1)/s1)**p1) + a2*exp(-0.5*abs(wrap(theta-m2)/s2)**p2)`
+- MSE 2.85457, 9 parameters: `b + c*cos(theta-p) + d*cos(2*theta-q) + a1*exp(-wrap(theta-m)**2/(2*s**2)) + a2*exp(-wrap(theta-m-pi)**2/(2*s**2))`
+- MSE 2.85552, 9 parameters: `b + c*cos(theta-p) + d*(exp(cos(theta-q))-1.718281828) + a1*exp(-wrap(theta-m)**2/(2*s**2)) + a2*exp(-wrap(theta-m-pi)**2/(2*s**2))`
 - MSE 2.85594, 6 parameters: `b+(a1*exp(-wrap(theta-m)**2/(2*s**2))+a2*exp(-wrap(theta-m-pi)**2/(2*s**2)))*exp(-q*(a1*exp(-wrap(theta-m)**2/(2*s**2))+a2*exp(-wrap(theta-m-pi)**2/(2*s**2))))`
 - MSE 2.85608, 7 parameters: `b + c*cos(theta-p) + a1*exp(-wrap(theta-m)**2/(2*s**2)) + a2*exp(-wrap(theta-m-pi)**2/(2*s**2))`
 - MSE 2.85733, 8 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p) + a2*exp(-0.5*abs(wrap(theta-m-pi-dm)/(s+ds))**p)`
@@ -23,10 +27,6 @@
 - MSE 2.85805, 9 parameters: `b + a1*exp(k1*(cos(wrap(theta-m1)-q1*sin(wrap(theta-m1)))-1)) + a2*exp(k2*(cos(wrap(theta-m2)-q2*sin(wrap(theta-m2)))-1))`
 - MSE 2.85905, 8 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p) + a2*exp(-0.5*abs(wrap(theta-m2)/(s*(1+abs(r))))**p)`
 - MSE 2.85918, 8 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p) + a2*exp(-0.5*abs(wrap(theta-m-pi-dm)/sqrt(s**2+ds**2))**p)`
-- MSE 2.85922, 8 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p) + a2*exp(-0.5*abs(wrap(theta-m-pi-dm)/(s*r))**p)`
-- MSE 2.85925, 9 parameters: `b + a1*exp(-0.5*abs(wrap(theta-m)/s)**p1) + a2*exp(-0.5*abs(wrap(theta-m-pi-dm)/(s*r))**p2)`
-- MSE 2.85928, 7 parameters: `b*exp(c*cos(theta-p)) + a1*exp(-wrap(theta-m)**2/(2*s**2)) + a2*exp(-wrap(theta-m-pi)**2/(2*s**2))`
-- MSE 2.85929, 7 parameters: `b + a1*exp(-0.5*(wrap(theta-m)/(s*(1+abs(u))))**2) + a2*exp(-0.5*(wrap(theta-m-pi)/(s*(1+abs(v))))**2)`
 
 Double-Gaussian baseline MSE: 2.86027
 
