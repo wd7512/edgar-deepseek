@@ -1,13 +1,13 @@
 # Frontier session status
 
 - Run: `results/runs/wide-b`
-- Episodes: 58 of 320 planned
+- Episodes: 66 of 320 planned
 - Status: exploring
-- Distinct fitted equations: 204
-- Families: 204
+- Distinct fitted equations: 233
+- Families: 233
 - Distinct idea mechanisms: 9
-- Families per parameter count: {6: 23, 7: 37, 8: 51, 9: 29, 10: 21, 11: 19, 12: 24}
-- Interpreted equations: 60
+- Families per parameter count: {6: 23, 7: 43, 8: 59, 9: 36, 10: 24, 11: 22, 12: 26}
+- Interpreted equations: 66
 - Best family score: 28.4096 (double-Gaussian baseline 28.6520)
 
 ## Best equations
