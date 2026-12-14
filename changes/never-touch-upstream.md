@@ -1,0 +1,1 @@
+Forbid agents from ever pushing to, opening pull requests against, or otherwise modifying Reilly Tilbury's upstream EDGAR repository; only the wd7512/edgar-deepseek fork is writable, and its URL must be verified before every push.
