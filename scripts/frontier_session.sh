@@ -4,8 +4,9 @@
 #   RUN_BASE=results/runs/session EXP=experiments/session ./scripts/frontier_session.sh
 #
 # The main run writes its checkpoint after every episode, so a crash is resumed with --resume.
-# Each cycle interprets a few new fitted equations with Muse, exports the equation families and
-# commits the experiment directory to the current branch.
+# When a run finishes, the next one starts from its idea graph with a new seed. Each cycle
+# interprets a few new fitted equations with Muse, exports the equation families and commits
+# the experiment directory to the current branch.
 set -u
 cd "${0:A:h}/.."
 
@@ -28,19 +29,26 @@ export MUSE_DOTENV=${MUSE_DOTENV:-$HOME/Repos/OpenFrontIO-Env/.env.local}
 export JAX_PLATFORMS=cpu
 
 deadline=$(date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$DEADLINE_UTC" +%s)
-mkdir -p "$EXP"
+LOG_DIR=${LOG_DIR:-results/logs/$(basename "$EXP")}
+mkdir -p "$EXP" "$LOG_DIR"
 
 run_status() {
   [[ -f "$1/wave.json" ]] || { echo missing; return; }
   uv run python -c "import json;print(json.load(open('$1/wave.json'))['status'])" 2>/dev/null || echo unreadable
 }
 
-LOG_DIR=${LOG_DIR:-results/logs/$(basename "$EXP")}
-mkdir -p "$LOG_DIR"
+export_graph() {
+  local run=$1 graph=$2
+  [[ -f "$run/wave.json" ]] || return 1
+  uv run python -c "import json;w=json.load(open('$run/wave.json'));json.dump(w['graph'],open('$graph','w'))" 2>/dev/null
+}
 
 RUN=$RUN_BASE
 index=1
+GRAPH=
 while [[ "$(run_status "$RUN")" == complete || "$(run_status "$RUN")" == no_fitted_equations ]]; do
+  GRAPH="$RUN/graph.json"
+  export_graph "$RUN" "$GRAPH" || GRAPH=
   index=$((index + 1))
   RUN="$RUN_BASE-$index"
 done
@@ -49,7 +57,7 @@ run_seed=$((SEED + index - 1))
 {
   echo "# Frontier session"
   echo
-  echo "- Run: \`$RUN\` (seed $run_seed)"
+  echo "- First run: \`$RUN\` (seed $run_seed)"
   echo "- Model: \`$MODEL\` via the Muse API"
   echo "- Fitter: \`symbfitrs\` (budget ${FIT_BUDGET_MS} ms per start, $STARTS starts)"
   echo "- Deadline: $DEADLINE_UTC"
@@ -80,9 +88,19 @@ cycle() {
 
 while (( $(date -u +%s) < deadline )); do
   if (( main_pid == 0 )) || ! kill -0 "$main_pid" 2>/dev/null; then
+    run_state=$(run_status "$RUN")
+    if [[ "$run_state" == complete || "$run_state" == no_fitted_equations ]]; then
+      GRAPH="$RUN/graph.json"
+      export_graph "$RUN" "$GRAPH" || GRAPH=
+      index=$((index + 1))
+      RUN="$RUN_BASE-$index"
+      run_seed=$((SEED + index - 1))
+      echo "rotated to $RUN (seed $run_seed, graph ${GRAPH:-none})" >> "$LOG_DIR/watcher.log"
+    fi
     args=(frontier --output "$RUN" --dataset "$DATASET" --provider muse --model "$MODEL"
       --fitter symbfitrs --fit-budget-ms "$FIT_BUDGET_MS" --starts "$STARTS"
       --batches "$BATCHES" --waves "$WAVES" --k "$K" --patience "$PATIENCE" --seed "$run_seed")
+    [[ -n "$GRAPH" ]] && args+=(--graph "$GRAPH")
     if [[ -f "$RUN/wave.json" ]]; then args+=(--resume); else rm -rf "$RUN"; fi
     uv run edgar $args >> "$LOG_DIR/runner.log" 2>&1 &
     main_pid=$!
