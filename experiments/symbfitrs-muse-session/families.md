@@ -9,6 +9,20 @@
 
 `b + a1*exp(k1*(cos(theta-m1)-1)*(1+q1*sin(theta-m1))) + a2*exp(k2*(cos(theta-m2)-1)*(1+q2*sin(theta-m2)))`
 
+**Family:** Skewed double von Mises
+
+This family claims the neuron has a dominant skewed von Mises tuning peak plus a weaker skewed secondary peak roughly opposite in direction, on a spontaneous baseline. The starting values are biologically plausible for a direction-selective cell, but skew, width, centre, amplitude and baseline parameters are partly degenerate and the negligible held-out gain over the symmetric double-Gaussian suggests overfitting rather than a real asymmetry.
+
+- `b`: Baseline spontaneous firing rate when no orientation drives the cell.
+- `a1`: Peak response amplitude or gain of the primary tuning component.
+- `a2`: Peak response amplitude or gain of the weaker secondary tuning component.
+- `m1`: Preferred orientation or direction of the primary component.
+- `m2`: Preferred orientation or direction of the secondary component.
+- `k1`: Concentration controlling the tuning width of the primary component, with larger values giving narrower tuning.
+- `k2`: Concentration controlling the tuning width of the secondary component, with larger values giving narrower tuning.
+- `q1`: Skewness or asymmetry of the primary tuning curve flanks.
+- `q2`: Skewness or asymmetry of the secondary tuning curve flanks.
+
 ## 2. MSE 2.85805 · 9 parameters · 1 equation(s)
 
 `b + a1*exp(k1*(cos(wrap(theta-m1)-q1*sin(wrap(theta-m1)))-1)) + a2*exp(k2*(cos(wrap(theta-m2)-q2*sin(wrap(theta-m2)))-1))`
@@ -36,9 +50,38 @@ The family claims each neuron has two pi-periodic lobes with shared width and sk
 
 `b + a1*exp(-0.5*abs(wrap(theta-m)/(s1*(1+k1*tanh(wrap(theta-m)/s1))))**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/(s2*(1+k2*tanh(wrap(theta-m-pi)/s2))))**p)`
 
+**Family:** Skewed double generalized-Gaussian
+
+This family claims each neuron has two antipodal lobes pi apart, each independently wide and skewed with a shared non-Gaussian shape. It is biologically plausible in form, but held-out MSE is essentially identical to the double-Gaussian baseline (2.86053 vs 2.86027), suggesting s1/s2, k1/k2, and p are degenerate and overfit, and with fitted values unrecorded plausibility cannot be verified.
+
+- `m`: Preferred orientation, the location of the primary tuning peak.
+- `b`: Spontaneous firing rate or baseline response.
+- `a1`: Peak gain or amplitude of the primary orientation lobe.
+- `a2`: Peak gain or amplitude of the opposite, pi-shifted orientation lobe.
+- `s1`: Tuning width of the primary lobe.
+- `s2`: Tuning width of the opposite lobe.
+- `p`: Shared exponent controlling tuning sharpness and peakedness, with p=2 being Gaussian.
+- `k1`: Skewness or asymmetry of the primary lobe.
+- `k2`: Skewness or asymmetry of the opposite lobe.
+
 ## 6. MSE 2.86133 · 10 parameters · 1 equation(s)
 
 `b + a1*exp(-0.5*abs(wrap(theta-m)/s1)**(p1+q1*tanh(wrap(theta-m)/s1))) + a2*exp(-0.5*abs(wrap(theta-m-pi)/s2)**(p2+q2*tanh(wrap(theta-m-pi)/s2)))`
+
+**Family:** Asymmetric double generalized Gaussian
+
+This family claims each neuron has a dominant tuned peak and a smaller opposite peak, each with independently flexible width, peakedness, and flank asymmetry on top of a spontaneous baseline. The starting values are biologically plausible, but the extra shape and skew parameters are highly degenerate and give no held-out improvement over a double Gaussian (2.86133 vs 2.86027), suggesting the fitted p and q values are likely unidentifiable rather than meaningful neural properties.
+
+- `m`: Preferred orientation/direction of the primary peak.
+- `b`: Baseline spontaneous firing rate far from the preferred orientation.
+- `a1`: Peak gain/amplitude of the primary tuned response above baseline.
+- `a2`: Peak gain/amplitude of the secondary response pi radians opposite the primary peak.
+- `s1`: Tuning width/scale of the primary peak, degenerate with a1 and p1 in setting its area and sharpness.
+- `s2`: Tuning width/scale of the secondary peak, degenerate with a2 and p2 in setting its area and sharpness.
+- `p1`: Shape exponent of the primary peak controlling peakedness versus flat-toppedness relative to a Gaussian, largely degenerate with s1 and a1.
+- `p2`: Shape exponent of the secondary peak controlling peakedness versus flat-toppedness relative to a Gaussian, largely degenerate with s2 and a2.
+- `q1`: Skew/asymmetry of the primary peak flanks, weakly identified and degenerate with m and s1.
+- `q2`: Skew/asymmetry of the secondary peak flanks, weakly identified and degenerate with m and s2.
 
 ## 7. MSE 2.86184 · 10 parameters · 1 equation(s)
 
@@ -63,9 +106,36 @@ This family claims orientation tuning is pi-periodic with two independently skew
 
 `b + a1*exp(-0.5*abs(wrap(theta-m)/s1)**p1*(1+k1*tanh(wrap(theta-m)/s1))) + a2*exp(-0.5*abs(wrap(theta-m-pi)/s2)**p2*(1+k2*tanh(wrap(theta-m-pi)/s2)))`
 
+**Family:** Skewed double generalized-Gaussian orientation tuning
+
+The family claims an orientation-tuned neuron has two pi-periodic lobes, each a skewed generalized Gaussian that can be broader, sharper, or asymmetric independently. Starting values are biologically plausible, but with no held-out improvement over the double-Gaussian baseline and strong degeneracies between s, p, and k within each lobe, the extra shape and skew parameters appear unidentifiable and not supported by the data.
+
+- `m`: Preferred orientation, the center angle of the primary tuning lobe.
+- `b`: Baseline or spontaneous firing rate present at all orientations.
+- `a1`: Peak gain or amplitude of the primary preferred-orientation lobe.
+- `a2`: Peak gain or amplitude of the secondary lobe pi radians opposite the preferred orientation.
+- `s1`: Tuning width or scale of the primary lobe.
+- `s2`: Tuning width or scale of the secondary lobe.
+- `p1`: Shape exponent of the primary lobe, controlling sharpness versus flat-toppedness relative to a Gaussian.
+- `p2`: Shape exponent of the secondary lobe, controlling sharpness versus flat-toppedness relative to a Gaussian.
+- `k1`: Skew or asymmetry of the primary lobe, making its flanks fall off unequally.
+- `k2`: Skew or asymmetry of the secondary lobe, making its flanks fall off unequally.
+
 ## 9. MSE 2.86211 · 7 parameters · 1 equation(s)
 
 `b + a1*exp(-0.5*abs(wrap(theta-m)/(s*exp(k*tanh(wrap(theta-m)/(2*s)))))**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/(s*exp(k*tanh(wrap(theta-m-pi)/(2*s)))))**p)`
+
+**Family:** Skewed double generalized Gaussian
+
+The family claims orientation tuning consists of two pi-separated generalized-Gaussian lobes of unequal height but shared width, shape, and flank skew. The starting values are biologically plausible for a direction-selective cell, but held-out error is no better than the double-Gaussian baseline and s/p and s/k are largely degenerate, so the extra shape and skew complexity is not supported.
+
+- `m`: Preferred orientation, the center angle of the main tuning lobe.
+- `b`: Baseline or spontaneous firing rate far from the preferred orientation.
+- `a1`: Peak response amplitude above baseline at the preferred orientation.
+- `a2`: Peak response amplitude above baseline at the opposite orientation, allowing direction selectivity.
+- `s`: Base tuning width, controlling the overall sharpness of both lobes.
+- `p`: Shape exponent controlling peakedness and flank falloff, with p=2 giving a Gaussian.
+- `k`: Skew parameter making tuning width asymmetric between the two flanks of each lobe.
 
 ## 10. MSE 2.86222 · 6 parameters · 1 equation(s)
 
@@ -315,23 +385,23 @@ This family claims the neuron has two Gaussian peaks exactly pi apart with diffe
 
 `b + a1*exp(-0.5*abs(wrap(theta-m)/s1)**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/s2)**p)`
 
-## 36. MSE 2.91438 · 7 parameters · 1 equation(s)
+## 36. MSE 2.91298 · 9 parameters · 1 equation(s)
+
+`b + a1*exp(-0.5*abs(wrap(theta-m)/s1 + k1*(wrap(theta-m)/s1)**2/(1+abs(wrap(theta-m)/s1)))**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/s2 + k2*(wrap(theta-m-pi)/s2)**2/(1+abs(wrap(theta-m-pi)/s2)))**p)`
+
+## 37. MSE 2.91326 · 9 parameters · 1 equation(s)
+
+`b + a1*exp(-0.5*abs((wrap(theta-m)-c1*s1*(1-exp(-0.5*(wrap(theta-m)/s1)**2)))/s1)**p) + a2*exp(-0.5*abs((wrap(theta-m-pi)-c2*s2*(1-exp(-0.5*(wrap(theta-m-pi)/s2)**2)))/s2)**p)`
+
+## 38. MSE 2.91438 · 7 parameters · 1 equation(s)
 
 `b + a1*exp(-0.5*((wrap(theta-m)/s1)**2)**(p/2)) + a2*exp(-0.5*((wrap(theta-m-pi)/s2)**2)**(p/2))`
 
-## 37. MSE 2.91458 · 9 parameters · 1 equation(s)
+## 39. MSE 2.91458 · 9 parameters · 1 equation(s)
 
 `b + a1*exp(-0.5*abs(wrap(theta-m)/s1 + k1*(wrap(theta-m)/s1)**2)**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/s2 + k2*(wrap(theta-m-pi)/s2)**2)**p)`
 
-## 38. MSE 2.91792 · 11 parameters · 1 equation(s)
+## 40. MSE 2.91778 · 9 parameters · 1 equation(s)
 
-`b + a1*exp(-0.5*abs(wrap(theta-m)/(s1*exp(d1*tanh(wrap(theta-m)/s1))))**(p*exp(e1*tanh(wrap(theta-m)/s1)))) + a2*exp(-0.5*abs(wrap(theta-m-pi)/(s2*exp(d2*tanh(wrap(theta-m-pi)/s2))))**(p*exp(e2*tanh(wrap(theta-m-pi)/s2))))`
-
-## 39. MSE 2.91837 · 9 parameters · 1 equation(s)
-
-`b + a1*exp(-0.5*abs(wrap(theta-m)/(s1*exp(d1*tanh(wrap(theta-m)/s1))))**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/(s2*exp(d2*tanh(wrap(theta-m-pi)/s2))))**p)`
-
-## 40. MSE 2.91852 · 11 parameters · 1 equation(s)
-
-`b + a1*exp(-0.5*abs(wrap(theta-m)/(s1*exp(d1*tanh(wrap(theta-m)/(k1*s1)))))**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/(s2*exp(d2*tanh(wrap(theta-m-pi)/(k2*s2)))))**p)`
+`b + a1*exp(-0.5*abs(wrap(theta-m)/(s1*exp(d1*(wrap(theta-m)/s1)/sqrt(1+(wrap(theta-m)/s1)**2))))**p) + a2*exp(-0.5*abs(wrap(theta-m-pi)/(s2*exp(d2*(wrap(theta-m-pi)/s2)/sqrt(1+(wrap(theta-m-pi)/s2)**2))))**p)`
 
