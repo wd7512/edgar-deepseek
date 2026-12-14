@@ -48,3 +48,20 @@ and every five minutes interprets new fitted equations with Muse
 (`scripts/export_families.py`), and commits the experiment directory to the current branch.
 Raw runs and API logs stay in the gitignored `results/`; `experiments/symbfitrs-muse-session/`
 holds the committed families, interpretations and status.
+
+## Fitting benchmark
+
+`uv run edgar fitbench --fitters protocol,warm,symbfitrs,symbfitrs-warm --cells 64` on the
+pinned recording (64 exploration cells, 16 nested equations), 14 Dec 2026:
+
+| Fitter | Seconds | Violations | Mean regret | At best |
+| --- | ---: | ---: | ---: | ---: |
+| protocol (JAX, cold) | 23.9 | 181 of 1280 | 2.28% | 68% |
+| warm (JAX, warm) | 14.7 | 2 of 1280 | 0.36% | 78% |
+| symbfitrs (cold) | 3.2 | 349 of 1280 | 6.33% | 59% |
+| symbfitrs-warm | 1.7 | 5 of 1280 | 0.82% | 72% |
+
+Warm-started symbfitrs is 14x faster than the cold JAX protocol and 8.6x faster than warm JAX,
+with a tenth of the cold protocol's parent-containment violations. Warm starts matter more for
+symbfitrs than for JAX; the frontier fits with warm starts from parents after the first idea,
+which is the regime the session runs in.

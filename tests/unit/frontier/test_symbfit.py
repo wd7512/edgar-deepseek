@@ -68,7 +68,7 @@ def test_the_fit_is_deterministic():
     np.testing.assert_array_equal(one.params, again.params)
 
 
-def test_held_out_responses_never_influence_the_fit():
+def test_symbfitrs_held_out_responses_never_influence_the_fit():
     theta, y = double_gaussian_cohort()
     _, held = split_trials(theta)
     perturbed = y.copy()
@@ -80,7 +80,7 @@ def test_held_out_responses_never_influence_the_fit():
     assert changed.mse > clean.mse + 50
 
 
-def test_more_starts_never_give_a_worse_training_fit():
+def test_symbfitrs_more_starts_never_give_a_worse_training_fit():
     cohort = double_gaussian_cohort()
     costs = [
         fit_equation(equation(), cohort, 100, starts=k, fitter="symbfitrs").training_mse for k in (1, 2, 4)
