@@ -158,7 +158,9 @@ def plot(series, baselines, path, cap, floor, points=()):
     )
     axis.set_xlabel("complexity  X.YYY = parameters . extra structure")
     axis.set_ylabel("held-out MSE (0 = perfect, at the top)")
-    axis.set_ylim(cap + 0.05, floor)
+    axis.set_ylim(cap, floor)
+    axis.set_title(f"MSE from {floor:.2f} to {cap:.2f} (perfect at the top)", loc="left", fontsize=10)
+    print(f"axes limits (bottom, top): {axis.get_ylim()}")
     clipped = sum(1 for rows in series.values() for row in rows if row["mse"] > cap)
     outside = sum(1 for rows in series.values() for row in rows if row["mse"] < floor)
     axis.text(
@@ -184,7 +186,8 @@ def main(argv=None):
     parser.add_argument("--upstream", type=Path, default=Path("."))
     parser.add_argument("--seed", type=Path, default=Path("experiments/seeds/edgar-peaky.json"))
     parser.add_argument("--starts", type=int, default=10)
-    parser.add_argument("--mse-min", type=float, default=None, help="Zoom the MSE axis to this floor.")
+    parser.add_argument("--mse-min", type=float, default=None, help="Top of the MSE axis (best value).")
+    parser.add_argument("--mse-max", type=float, default=None, help="Bottom of the MSE axis (worst value).")
     args = parser.parse_args(argv)
     up = import_upstream(args.upstream.resolve())
     response, angles, _ = load_dataset(args.dataset, up["utils"].extract_stimulus_related_response)
@@ -217,7 +220,7 @@ def main(argv=None):
             ("double Gaussian", baseline, ("#2f6f9f", ":")),
         ],
         args.output / "complexity.png",
-        cap=baseline + 0.65,
+        cap=args.mse_max if args.mse_max is not None else baseline + 0.65,
         floor=args.mse_min
         if args.mse_min is not None
         else min(row["mse"] for rows in series.values() for row in rows) - 0.02,
