@@ -734,3 +734,36 @@ def test_with_a_temperature_a_better_revisit_becomes_the_ideas_reference(tmp_pat
     assert [e["kind"] for e in result["episodes"]] == ["new", "revisit"]
     assert result["shortlist"]["idea-1"]["equation"] == reference
     assert result["config"].get("temperature") == temperature
+
+
+def test_a_wave_can_be_fitted_by_symbfitrs(tmp_path):
+    up = import_upstream(Path(__file__).resolve().parents[3])
+    angles = np.tile(np.linspace(0, 2 * np.pi, 48, endpoint=False), (10, 1))
+    responses = 2 + np.cos(angles)
+    reply = json.dumps([{"equation": "b + a*cos(theta)", "initial": {"b": 2, "a": 1}}])
+
+    class Stub:
+        async def submit(self, batch, prompt):
+            return reply
+
+        async def retry(self, batch, prompt, history):
+            return reply
+
+    result = asyncio.run(
+        execute(
+            up,
+            Stub(),
+            (angles, responses),
+            (angles, responses),
+            tmp_path,
+            ideas=(Idea("harmonic", "peak", "harmonic", "Try a harmonic."),),
+            batches=1,
+            k=1,
+            starts=4,
+            fitter="symbfitrs",
+        )
+    )
+    assert result["config"]["fitter"] == "symbfitrs"
+    event = result["episodes"][0]
+    assert [row["status"] for row in event["candidates"]] == ["fitted"]
+    assert event["candidates"][0]["metrics"]["mse"] < 0.01

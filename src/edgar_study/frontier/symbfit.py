@@ -41,6 +41,22 @@ FUNCTIONS = frozenset(
 )
 
 BINARY = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Pow: "**"}
+START_SPAN = 10.0
+
+
+def start_bounds(names, initial, span=START_SPAN):
+    """A box a fit may not leave: each parameter stays within `span` of its starting scale.
+
+    symbfitrs is free to run to absurd parameter values that cancel in float64 but collapse in the
+    float32 scoring path; the box keeps a fit within the region a starting value describes.
+    """
+    return {
+        name: (
+            float(initial[name]) - span * (abs(float(initial[name])) + 1),
+            float(initial[name]) + span * (abs(float(initial[name])) + 1),
+        )
+        for name in names
+    }
 
 
 class UnsupportedExpression(ValueError):

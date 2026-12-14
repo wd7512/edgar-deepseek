@@ -49,3 +49,12 @@ def test_the_double_gaussian_is_fitted_under_the_same_protocol_as_candidates():
     result = measure(parent.model, parent.solve, (x, y), 100)
     assert result["training_mse"] < 0.05
     assert result["parameters"] == 5
+
+
+def test_the_double_gaussian_can_be_fitted_by_symbfitrs():
+    parent = double_gaussian_parent(import_upstream(ROOT), starts=6, fitter="symbfitrs")
+    x = np.tile(np.linspace(0, 2 * np.pi, 72, endpoint=False, dtype=np.float32), (10, 1))
+    y = (1 + 2 * np.exp(-0.5 * (np.arctan2(np.sin(x - 1), np.cos(x - 1)) / 0.5) ** 2)).astype(np.float32)
+    result = measure(parent.model, parent.solve, (x, y), 100)
+    assert result["training_mse"] < 0.05
+    assert result["parameters"] == 5

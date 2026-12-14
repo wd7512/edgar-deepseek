@@ -50,16 +50,17 @@ class FrontierImages:
         client: GoClient,
         prompt: str,
         *,
+        model: str = "hy4-flash-free",
         effort: str | None = None,
         temperature: float | None = None,
         history: Sequence[tuple[str, str]] = (),
     ) -> str | None:
-        """Submit the prompt and all parent/neuron image pairs to HY4 Flash Free."""
+        """Submit the prompt and all parent/neuron image pairs to the proposer model."""
         if len(self.parent_ids) > 1:
             prompt += "\nParent image blocks, in order: " + ", ".join(self.parent_ids) + "."
         prompt += "\nEach neuron has two images: response and fit, then residuals by angle."
         return await client.chat(
-            "hy4-flash-free",
+            model,
             prompt,
             images=self.images,
             effort=effort,

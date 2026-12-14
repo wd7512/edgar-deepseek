@@ -474,14 +474,17 @@ async def execute(
 
 
 class _Live:
-    def __init__(self, client):
+    def __init__(self, client, model):
         self.client = client
+        self.model = model
 
     async def submit(self, batch, prompt):
-        return await batch.submit(self.client, prompt, effort="none", temperature=0.5)
+        return await batch.submit(self.client, prompt, model=self.model, effort="none", temperature=0.5)
 
     async def retry(self, batch, prompt, history):
-        return await batch.submit(self.client, prompt, effort="none", temperature=0.5, history=history)
+        return await batch.submit(
+            self.client, prompt, model=self.model, effort="none", temperature=0.5, history=history
+        )
 
 
 def run(args):
@@ -577,7 +580,7 @@ def _run(args, output):
             final = (cohort(groups["selection"]), cohort(groups["locked_test"])) if args.finalize else None
             return await execute(
                 up,
-                _Live(go),
+                _Live(go, model),
                 cohort(explore),
                 cohort(confirm),
                 output,

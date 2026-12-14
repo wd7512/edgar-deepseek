@@ -3,7 +3,7 @@ import pytest
 import symbfitrs
 
 from edgar_study.frontier.grammar import compile_equation
-from edgar_study.frontier.protocol import fit_equation, predict, split_trials
+from edgar_study.frontier.protocol import fit_equation, split_trials
 from edgar_study.frontier.seed import BASE
 from edgar_study.frontier.symbfit import translate
 
@@ -52,9 +52,7 @@ def test_the_translated_expression_predicts_what_the_grammar_model_predicts(text
     eq = equation(text, initial)
     theta = np.linspace(-1.0, 7.0, 101)
     expected = np.asarray(eq.model(theta, *initial.values()))
-    np.testing.assert_allclose(
-        translated_predictions(text, initial, theta), expected, rtol=1e-5, atol=1e-5
-    )
+    np.testing.assert_allclose(translated_predictions(text, initial, theta), expected, rtol=1e-5, atol=1e-5)
 
 
 def test_a_fit_reaches_the_noise_floor():
@@ -85,8 +83,7 @@ def test_held_out_responses_never_influence_the_fit():
 def test_more_starts_never_give_a_worse_training_fit():
     cohort = double_gaussian_cohort()
     costs = [
-        fit_equation(equation(), cohort, 100, starts=k, fitter="symbfitrs").training_mse
-        for k in (1, 2, 4)
+        fit_equation(equation(), cohort, 100, starts=k, fitter="symbfitrs").training_mse for k in (1, 2, 4)
     ]
     assert all(later <= earlier + 1e-9 for earlier, later in zip(costs, costs[1:], strict=False))
 
@@ -101,3 +98,24 @@ def test_the_default_fitter_is_unchanged():
     from edgar_study.frontier.protocol import DEFAULT_FITTER
 
     assert DEFAULT_FITTER == "lm-bounded"
+
+
+def test_start_bounds_are_a_box_around_each_starting_value():
+    from edgar_study.frontier.symbfit import start_bounds
+
+    bounds = start_bounds(("a", "s"), {"a": 2.0, "s": 0.5}, span=10)
+    assert bounds["a"] == (-28.0, 32.0)
+    assert bounds["s"] == (-14.5, 15.5)
+
+
+def test_a_fit_stays_inside_the_box_its_starting_values_describe():
+    from edgar_study.frontier.symbfit import start_bounds
+
+    equation_ = equation()
+    result = fit_equation(equation_, double_gaussian_cohort(), 100, starts=10, fitter="symbfitrs")
+    bounds = start_bounds(equation_.canonical_names, equation_.initial)
+    canonical = result.params[:, [tuple(equation_.initial).index(n) for n in equation_.canonical_names]]
+    for name, column in zip(equation_.canonical_names, canonical.T, strict=True):
+        low, high = bounds[name]
+        assert column.min() >= low - 1e-6
+        assert column.max() <= high + 1e-6

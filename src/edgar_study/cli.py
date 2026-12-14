@@ -232,8 +232,12 @@ def main():
         default=3,
         help="Follow-up turns per batch for the model to check equations and replace ones that fail.",
     )
-    frontier.add_argument("--temperature", type=float, default=None,
-        help="Weight parents and revisits by exp(-(score - lowest) / T); the model never sees scores.")
+    frontier.add_argument(
+        "--temperature",
+        type=float,
+        default=None,
+        help="Weight parents and revisits by exp(-(score - lowest) / T); the model never sees scores.",
+    )
     frontier.add_argument("--provider", choices=("go", "muse"), default="go", help="Model API to use.")
     frontier.add_argument("--model", default=None, help="Model ID (default: the provider's frontier model).")
     frontier.add_argument(
