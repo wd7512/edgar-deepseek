@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from textwrap import wrap
 from urllib.parse import parse_qs, urlsplit
 
+from edgar_study.frontier.complexity import complexity, pareto_front
 from edgar_study.frontier.seed import BASELINE_ID, baseline_node
 
 MODES = {
@@ -51,6 +52,7 @@ button{font:inherit;color:#b7ecff;background:#182331;border:1px solid #41546a;bo
 .inspector{position:absolute;right:0;top:0;width:min(360px,100%);max-height:100%;overflow:auto;z-index:1;
 background:#182331;border:1px solid #41546a;border-radius:4px;padding:12px;overflow-wrap:anywhere}
 .inspector>button{float:right;margin-left:8px}.probe{border-top:1px solid #41546a;margin-top:8px;padding-top:8px}
+.tabs{display:flex;gap:14px;margin:6px 0 4px}.tabs a{font-weight:650}.chart{margin:18px 0 6px}.chart h2{margin-bottom:6px}
 summary{cursor:pointer;padding:3px 0}code{color:#c3e9de;white-space:pre-wrap}input{accent-color:#59d8c6;max-width:150px}
 """
 
@@ -370,6 +372,205 @@ def _inspector(node, idea, probes, reference, baseline_metrics):
     )
 
 
+def _nav(active):
+    """The tab bar shared by the frontier and charts pages."""
+    links = (("frontier", "/", "Frontier"), ("charts", "/charts", "Charts"))
+    return (
+        '<nav class="tabs" aria-label="Views">'
+        + "".join(
+            f'<a class="{"active" if key == active else ""}" href="{href}">{label}</a>'
+            for key, href, label in links
+        )
+        + "</nav>"
+    )
+
+
+def _complexity_rows(wave):
+    """Every distinct fitted equation in a wave with its complexity and held-out MSE."""
+    rows, seen = [], set()
+    for event in wave.get("episodes", []):
+        for candidate in event.get("candidates", []):
+            if candidate.get("status") != "fitted":
+                continue
+            proposal = candidate.get("proposal") or {}
+            metrics = candidate.get("metrics") or {}
+            text, initial = proposal.get("equation"), proposal.get("initial") or {}
+            if not text or text in seen or metrics.get("mse") is None:
+                continue
+            seen.add(text)
+            rows.append(
+                {
+                    "equation": text,
+                    "mse": float(metrics["mse"]),
+                    "parameters": len(initial),
+                    "complexity": complexity(text, len(initial)),
+                    "node": event.get("node"),
+                }
+            )
+    return rows
+
+
+def _dark(figure, title, height):
+    figure.update_layout(
+        title=title,
+        height=height,
+        paper_bgcolor="#101721",
+        plot_bgcolor="#101721",
+        font={"color": "#edf4fc", "size": 11},
+        margin={"l": 60, "r": 24, "t": 48, "b": 48},
+        legend={"orientation": "h", "y": -0.18},
+    )
+    figure.update_xaxes(
+        gridcolor="#263647", zerolinecolor="#263647", linecolor="#41546a", tickfont={"color": "#acbfd0"}
+    )
+    figure.update_yaxes(
+        gridcolor="#263647", zerolinecolor="#263647", linecolor="#41546a", tickfont={"color": "#acbfd0"}
+    )
+    return figure
+
+
+def _pareto_figure(wave, charts=None):
+    """MSE against complexity for every fitted equation, with the Pareto frontier and baselines."""
+    import plotly.graph_objects as go
+
+    rows = _complexity_rows(wave)
+    front = pareto_front(rows)
+    figure = go.Figure()
+    figure.add_trace(
+        go.Scatter(
+            x=[row["complexity"] for row in rows],
+            y=[row["mse"] for row in rows],
+            mode="markers",
+            name=f"{len(rows)} fitted equations",
+            marker={"size": 5, "color": "#2f6f9f", "opacity": 0.55},
+        )
+    )
+    figure.add_trace(
+        go.Scatter(
+            x=[row["complexity"] for row in front],
+            y=[row["mse"] for row in front],
+            mode="lines+markers",
+            name=f"Pareto frontier ({len(front)})",
+            line={"color": "#111111", "dash": "dash", "shape": "hv"},
+            marker={"size": 7, "color": "#111111"},
+        )
+    )
+    baseline = (wave.get("baseline_exploration") or {}).get("mse")
+    edgar = (charts or {}).get("edgar_mse")
+    if baseline is not None:
+        figure.add_hline(
+            y=float(baseline),
+            line={"color": "#2f6f9f", "dash": "dot"},
+            annotation_text=f"double Gaussian {float(baseline):.4f}",
+            annotation_position="top left",
+        )
+    if edgar is not None:
+        figure.add_hline(
+            y=float(edgar),
+            line={"color": "#c2413b", "dash": "dash"},
+            annotation_text=f"EDGAR paper model {float(edgar):.4f}",
+            annotation_position="bottom left",
+        )
+    values = [row["mse"] for row in rows]
+    floor = min(values) - 0.002 if values else 0.0
+    cap = max((float(baseline) if baseline is not None else max(values, default=1.0)) + 0.65, floor + 0.1)
+    _dark(figure, "MSE against complexity (perfect at the top)", 480)
+    figure.update_xaxes(title="complexity  X.YYY = parameters . extra structure")
+    figure.update_yaxes(title="held-out MSE", range=[cap, floor])
+    return figure
+
+
+def _grid_figure(charts):
+    """The five chosen neurons in columns, every Pareto equation and baseline in rows."""
+    import plotly.graph_objects as go
+    from plotly.subplots import make_subplots
+
+    neurons, rows = charts["neurons"], charts["rows"]
+    titles = [
+        f"{rows[row]['name']} · N{neurons[column]}"
+        if column == 0
+        else (f"Neuron {neurons[column]}" if row == 0 else "")
+        for row in range(len(rows))
+        for column in range(len(neurons))
+    ]
+    figure = make_subplots(
+        rows=len(rows),
+        cols=len(neurons),
+        subplot_titles=titles,
+        shared_xaxes=True,
+        vertical_spacing=0.03,
+        horizontal_spacing=0.02,
+    )
+    for row_index, row in enumerate(rows, 1):
+        for column in range(len(neurons)):
+            observed = charts["observed"][column]
+            figure.add_trace(
+                go.Scatter(
+                    x=observed["x"],
+                    y=observed["y"],
+                    mode="markers",
+                    marker={"size": 3, "color": "#637b9b", "opacity": 0.35},
+                    showlegend=False,
+                    hoverinfo="skip",
+                ),
+                row=row_index,
+                col=column + 1,
+            )
+            figure.add_trace(
+                go.Scatter(
+                    x=charts["grid_x"],
+                    y=row["curves"][column],
+                    mode="lines",
+                    line={"color": row["color"], "width": 1.5},
+                    showlegend=False,
+                    name=row.get("equation", ""),
+                    hovertemplate="%{fullData.name}<extra></extra>",
+                ),
+                row=row_index,
+                col=column + 1,
+            )
+    _dark(figure, "Neuron grid: every Pareto equation and both baselines", 150 * len(rows) + 100)
+    figure.update_xaxes(range=[0, 360], tickvals=[0, 180, 360], tickfont={"size": 8})
+    figure.update_yaxes(showticklabels=False)
+    for annotation in figure.layout.annotations:
+        annotation.font.size = 9
+    return figure
+
+
+def _chart_html(figures, plotly_js="/plotly.js", note=""):
+    """A page of Plotly figures, the Pareto scatter first."""
+    import plotly.io as pio
+
+    divs = (
+        "".join(
+            f'<section class="chart">{pio.to_html(figure, full_html=False, include_plotlyjs=False, config={"displaylogo": False})}</section>'
+            for figure in figures
+        )
+        + note
+    )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>Frontier charts</title><style>{STYLE}</style>"
+        f'<script src="{escape(plotly_js)}"></script></head><body><main>'
+        f"<h1>Knowledge frontier</h1>{_nav('charts')}{divs}</main></body></html>"
+    )
+
+
+def render_charts(wave, charts=None, *, snapshot="", layout="", plotly_js="/plotly.js"):
+    """The charts tab: the Pareto scatter first, then the neuron grid when its data exists."""
+    figures = [_pareto_figure(wave, charts)]
+    note = ""
+    if charts:
+        figures.append(_grid_figure(charts))
+    else:
+        note = (
+            '<p class="chart">Neuron grid not built yet. Run scripts/pareto_grid.py against the '
+            "recording to write charts.json beside the run's wave.json.</p>"
+        )
+    return _chart_html(figures, plotly_js, note)
+
+
 def render(wave, step=None, *, fragment=False, snapshot="", layout=""):
     """Render the latest state or replay a completed batch prefix."""
     total = len(wave.get("episodes", []))
@@ -447,7 +648,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout=""):
     note = f'<p role="note">{escape(replay_note)}</p>' if replay_note else ""
     main = (
         f'<main data-live="{str(live).lower()}" data-snapshot="{escape(snapshot)}" data-layout="{escape(layout)}">'
-        "<h1>Knowledge frontier</h1>"
+        f"<h1>Knowledge frontier</h1>{_nav('frontier')}"
         f"{note}{bar}</div>{content}</main>"
     )
     if fragment:
@@ -466,9 +667,26 @@ def serve(args):
     layout = sha256(os.fsencode(path.resolve())).hexdigest()[:16]
 
     class Handler(BaseHTTPRequestHandler):
+        def _send(self, content, content_type, cache="no-store"):
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", cache)
+            self.end_headers()
+            self.wfile.write(content)
+
         def do_GET(self):
             url = urlsplit(self.path)
-            if url.path != "/":
+            if url.path == "/plotly.js":
+                from plotly.offline import get_plotlyjs
+
+                self._send(
+                    get_plotlyjs().encode(),
+                    "application/javascript; charset=utf-8",
+                    cache="max-age=3600",
+                )
+                return
+            if url.path not in ("/", "/charts"):
                 self.send_error(404)
                 return
             query = parse_qs(url.query)
@@ -487,15 +705,20 @@ def serve(args):
             except (OSError, ValueError):
                 self.send_error(503, "Wave snapshot unavailable")
                 return
-            content = render(
-                wave, step, fragment="fragment" in query, snapshot=snapshot, layout=layout
-            ).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(content)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(content)
+            if url.path == "/charts":
+                charts = None
+                charts_path = path.parent / "charts.json"
+                if charts_path.is_file():
+                    try:
+                        charts = json.loads(charts_path.read_text())
+                    except (OSError, ValueError):
+                        charts = None
+                content = render_charts(wave, charts, snapshot=snapshot, layout=layout).encode()
+            else:
+                content = render(
+                    wave, step, fragment="fragment" in query, snapshot=snapshot, layout=layout
+                ).encode()
+            self._send(content, "text/html; charset=utf-8")
 
         def log_message(self, format, *args):
             pass

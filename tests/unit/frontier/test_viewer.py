@@ -189,3 +189,70 @@ def test_growing_replay_shows_ideas_and_all_their_probes_only_when_available():
     assert "Batch 2" in latest and "Batch 3" in latest
     assert "cos(2*theta)" in latest
     assert 'marker-end="url(#arrow)"' in latest
+
+
+def _chart_wave():
+    return {
+        "baseline_exploration": {"mse": 2.86, "score": 28.65, "parameters": 5},
+        "episodes": [
+            {
+                "node": "idea-1",
+                "candidates": [
+                    {
+                        "status": "fitted",
+                        "proposal": {
+                            "equation": "b + a*exp(-0.5*(wrap(theta-m)/s)**2)",
+                            "initial": {"b": 1, "a": 1, "m": 1, "s": 0.5},
+                        },
+                        "metrics": {"mse": 2.5, "parameters": 4, "score": 25.04},
+                    },
+                    {
+                        "status": "fitted",
+                        "proposal": {"equation": "b + a*cos(theta)", "initial": {"b": 1, "a": 1}},
+                        "metrics": {"mse": 2.8, "parameters": 2, "score": 28.02},
+                    },
+                ],
+            }
+        ],
+    }
+
+
+def _chart_grid():
+    return {
+        "neurons": [11, 22, 33, 44, 55],
+        "grid_x": [0, 90, 180],
+        "observed": [{"x": [0, 90, 180], "y": [1, 2, 1]} for _ in range(5)],
+        "rows": [
+            {
+                "name": "a row",
+                "mse": 2.5,
+                "color": "#c2413b",
+                "curves": [[1, 2, 1] for _ in range(5)],
+            }
+        ],
+        "edgar_mse": 2.8381,
+    }
+
+
+def test_the_charts_tab_shows_the_pareto_scatter_first_and_then_the_neuron_grid():
+    from edgar_study.frontier.viewer import render_charts
+
+    page = render_charts(_chart_wave(), _chart_grid())
+    assert page.index("MSE against complexity") < page.index("Neuron grid")
+    assert "a row" in page and "Neuron 22" in page
+    assert "double Gaussian 2.8600" in page and "EDGAR paper model 2.8381" in page
+    assert 'href="/charts"' in page and 'href="/"' in page
+    assert "/plotly.js" in page
+
+
+def test_the_charts_tab_explains_a_missing_neuron_grid():
+    from edgar_study.frontier.viewer import render_charts
+
+    page = render_charts(_chart_wave())
+    assert "MSE against complexity" in page
+    assert "Neuron grid not built yet" in page
+
+
+def test_the_frontier_page_links_to_the_charts_tab():
+    page = render({})
+    assert 'href="/charts"' in page and ">Charts<" in page

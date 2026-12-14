@@ -13,9 +13,7 @@ number of parameters is buried in more operators, constants and nesting.
 """
 
 import argparse
-import ast
 import json
-import math
 from pathlib import Path
 
 import matplotlib
@@ -24,35 +22,12 @@ matplotlib.use("Agg")
 from matplotlib.figure import Figure
 
 from edgar_study.datasets import discovery_partition, load_dataset, prepare
+from edgar_study.frontier.complexity import complexity, pareto_front
 from edgar_study.frontier.protocol import fit_equation
 from edgar_study.upstream import import_upstream
 
 COLORS = ("#2f6f9f", "#c2413b", "#3f8f5f", "#8a5ba6")
 DOUBLE_GAUSSIAN = "b + a1*exp(-0.5*(wrap(theta-m)/s)**2) + a2*exp(-0.5*(wrap(theta-m-pi)/s)**2)"
-CONSTANT_NAMES = {"pi"}
-
-
-def structure(text):
-    """Operators and constants in an equation: everything that is not a parameter or theta."""
-    tree = ast.parse(text, mode="eval")
-
-    def count(node):
-        total = 0
-        if isinstance(node, (ast.BinOp, ast.Call, ast.Compare, ast.UnaryOp)):
-            total += 1
-        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-            total += 1
-        if isinstance(node, ast.Name) and node.id in CONSTANT_NAMES:
-            total += 1
-        return total + sum(count(child) for child in ast.iter_child_nodes(node))
-
-    return count(tree.body)
-
-
-def complexity(text, params):
-    extra = max(0, structure(text) - (params - 1))
-    share = extra / (extra + params) if params else 0.0
-    return params + min(share, 0.999)
 
 
 def run_rows(wave):
@@ -92,16 +67,6 @@ def edgar_mse(cohort, path, starts):
     paper = fit_model(paper_models.ai_model, paper_models.ai_estimator, cohort, 200).mse
     print(f"EDGAR grammar form MSE {grammar:.5f}; paper model MSE {paper:.5f}")
     return min(grammar, paper)
-
-
-def pareto_front(rows):
-    """The equations no other equation beats on both complexity and MSE."""
-    front, best = [], math.inf
-    for row in sorted(rows, key=lambda row: (row["complexity"], row["mse"])):
-        if row["mse"] < best:
-            front.append(row)
-            best = row["mse"]
-    return front
 
 
 def plot(series, baselines, path, cap, floor, points=()):
