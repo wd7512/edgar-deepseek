@@ -1,4 +1,4 @@
-"""Plot the best frontier equation against the Gaussian baselines on the recorded tuning curves.
+"""Plot the best frontier equation against the double-Gaussian baselines.
 
     uv run python scripts/plot_families.py --run results/runs/session-a --output experiments/symbfitrs-muse-session
 """
@@ -13,14 +13,12 @@ matplotlib.use("Agg")
 import numpy as np
 from matplotlib.figure import Figure
 
+from edgar_study import paper_models
 from edgar_study.datasets import discovery_partition, load_dataset, prepare
 from edgar_study.frontier.fits import double_gaussian_parent
 from edgar_study.frontier.grammar import compile_equation
-from edgar_study.frontier.protocol import fit_equation
+from edgar_study.frontier.protocol import fit_equation, fit_model
 from edgar_study.upstream import import_upstream
-
-SINGLE_GAUSSIAN = "b + a*exp(-0.5*(wrap(theta-m)/s)**2)"
-SINGLE_GAUSSIAN_START = {"b": 1.0, "a": 1.0, "m": 1.0, "s": 0.5}
 
 
 def best_equation(wave):
@@ -92,20 +90,19 @@ def main(argv=None):
     best = fit_equation(equation, cohort, 200, starts=args.starts, fitter="symbfitrs")
     double = double_gaussian_parent(up, starts=args.starts, fitter="symbfitrs")
     _, double_mse, _, double_params = double.solve(cohort, 200)
-    single_eq = compile_equation({"equation": SINGLE_GAUSSIAN, "initial": SINGLE_GAUSSIAN_START})
-    single = fit_equation(single_eq, cohort, 200, starts=args.starts, fitter="symbfitrs")
+    paper = fit_model(paper_models.ai_model, paper_models.ai_estimator, cohort, 200)
 
     errors = per_cell_mse(equation.model, cohort[0], cohort[1], best.params)
     picks = np.argsort(errors)[np.linspace(0.1, 0.9, args.cells).astype(int)]
     models = [
-        {"name": f"Best family ({row['node']})", "model": equation.model, "params": best.params,
+        {"name": f"Proposed family ({row['node']})", "model": equation.model, "params": best.params,
          "mse": best.mse, "color": "#c2413b"},
         {"name": "Double Gaussian baseline", "model": double.model, "params": double_params,
          "mse": double_mse, "color": "#2f6f9f"},
-        {"name": "Single Gaussian", "model": single_eq.model, "params": single.params,
-         "mse": single.mse, "color": "#3f8f5f"},
+        {"name": "Peaky double Gaussian (EDGAR paper)", "model": paper_models.ai_model,
+         "params": paper.params, "mse": paper.mse, "color": "#3f8f5f"},
     ]
-    print(f"Best family {row['node']}: {row['equation']}")
+    print(f"Proposed family {row['node']}: {row['equation']}")
     for entry in models:
         print(f"{entry['name']}: MSE {entry['mse']:.5f}")
     args.output.mkdir(parents=True, exist_ok=True)
