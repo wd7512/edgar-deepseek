@@ -15,6 +15,7 @@ number of parameters is buried in more operators, constants and nesting.
 import argparse
 import ast
 import json
+import math
 from pathlib import Path
 
 import matplotlib
@@ -93,6 +94,16 @@ def edgar_mse(cohort, path, starts):
     return min(grammar, paper)
 
 
+def pareto_front(rows):
+    """The equations no other equation beats on both complexity and MSE."""
+    front, best = [], math.inf
+    for row in sorted(rows, key=lambda row: (row["complexity"], row["mse"])):
+        if row["mse"] < best:
+            front.append(row)
+            best = row["mse"]
+    return front
+
+
 def plot(series, baselines, path, cap, points=()):
     figure = Figure(figsize=(10, 6), layout="constrained")
     axis = figure.subplots()
@@ -123,8 +134,18 @@ def plot(series, baselines, path, cap, points=()):
         axis.axhline(value, color=style[0], linestyle=style[1], lw=1.4, label=f"{label} ({value:.5f})")
     for label, position, value, marker, color in points:
         axis.scatter([position], [value], s=90, marker=marker, color=color, zorder=5, label=label)
+    front = pareto_front([row for rows in series.values() for row in rows])
+    axis.step(
+        [row["complexity"] for row in front],
+        [row["mse"] for row in front],
+        where="post",
+        color="#111111",
+        lw=1.3,
+        linestyle="--",
+        label=f"Pareto frontier ({len(front)} equations)",
+    )
     axis.set_xlabel("complexity  X.YYY = parameters . extra structure")
-    axis.set_ylabel("held-out MSE (lower is better)")
+    axis.set_ylabel("held-out MSE (0 = perfect, at the top)")
     axis.set_ylim(bottom=min(row["mse"] for rows in series.values() for row in rows) - 0.02, top=cap + 0.05)
     clipped = sum(1 for rows in series.values() for row in rows if row["mse"] > cap)
     axis.text(
