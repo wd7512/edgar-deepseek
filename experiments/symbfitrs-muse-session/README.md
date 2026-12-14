@@ -1,6 +1,6 @@
 # Frontier session
 
-- Run: `results/runs/session-a` (seed 0)
+- First run: `results/runs/session-a` (seed 0)
 - Model: `muse-ember-1.1` via the Muse API
 - Fitter: `symbfitrs` (budget 5 ms per start, 10 starts)
 - Deadline: 2026-12-14T09:00:00Z
