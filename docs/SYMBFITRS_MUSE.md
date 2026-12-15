@@ -24,6 +24,34 @@ to absurd widths and amplitudes.
 Select it with `--fitter symbfitrs` (and `--fit-budget-ms` for the per-start budget). It is the
 default fitter for `--provider muse`; the Go provider defaults to `lm-bounded`.
 
+## Requested symbfitrs improvements
+
+On 15 December 2026 we filed 11 issues with the `symbfitrs` developers.
+We expect the developers to address these requests soon, but they have not
+confirmed a release date. The priorities below reflect EDGAR's needs.
+
+| Priority | Issue | Requested change |
+|---|---|---|
+| P0 | [#269](https://github.com/wd7512/symbfitrs/issues/269) | Reproducible iteration and evaluation budgets without a deadline |
+| P0 | [#270](https://github.com/wd7512/symbfitrs/issues/270) | Configurable convergence tolerances and precise stop reasons |
+| P0 | [#271](https://github.com/wd7512/symbfitrs/issues/271) | Relative step limits alongside absolute parameter bounds |
+| P0 | [#272](https://github.com/wd7512/symbfitrs/issues/272) | Per-job bounds so one neuron's response range does not set another's limits |
+| P0 | [#273](https://github.com/wd7512/symbfitrs/issues/273) | Check predictions against output bounds between sampled angles |
+| P1 | [#274](https://github.com/wd7512/symbfitrs/issues/274) | Check feasibility and report diagnostics for each start, building on [#183](https://github.com/wd7512/symbfitrs/issues/183) |
+| P1 | [#275](https://github.com/wd7512/symbfitrs/issues/275) | Modulo with arbitrary positive periods |
+| P1 | [#276](https://github.com/wd7512/symbfitrs/issues/276) | Log and bounded parameter transformations with results in physical units |
+| P1 | [#277](https://github.com/wd7512/symbfitrs/issues/277) | Rank float64 fits by float32 training predictions |
+| P2 | [#278](https://github.com/wd7512/symbfitrs/issues/278) | Allocate work adaptively across starts |
+| P2 | [#279](https://github.com/wd7512/symbfitrs/issues/279) | Document circular and piecewise operations in the Python API |
+
+The [development parser](https://github.com/wd7512/symbfitrs/blob/04e2c53138cbcb55c898e5ba644525ac774b315b/src/expr.rs)
+already supports `atan2`, `wrap`, comparisons, `where` and `clip`
+([#59](https://github.com/wd7512/symbfitrs/issues/59), [#264](https://github.com/wd7512/symbfitrs/issues/264)).
+Before adopting a new release for canonical refits, verify the paper model's
+predictions and derivatives against JAX, including both sides of each peak
+and the angular wrap boundary. Then compare repeatability, fit failures,
+paired held-out errors and runtime on the [frozen shortlist](discovery/PROTOCOL.md#d3-a-frozen-shortlist-pilot).
+
 ## Muse
 
 `edgar_study/go_client.py`'s `ChatClient` speaks the OpenAI-compatible Muse API at

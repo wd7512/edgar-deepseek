@@ -51,6 +51,14 @@
 - **Evidence:** **[choice]** User selected sidecar storage. **[local]** The [frozen inputs](legacy-167d0e0.sha256) include two interrupted version-4 waves. Their source locations identify observations, not independent executions.
 - **Reversal trigger:** A resumed fixture duplicates or drops an attempt, changes its identity, accepts a conflicting history or exposes raw prompts. Block provenance-based comparisons until replay reconciles exactly.
 
+### DEC-G8 — Staged canonical refit pilot — Accepted 2026-12-15
+
+- **Decision:** Before fitting, freeze [D3-A](PROTOCOL.md#d3-a-frozen-shortlist-pilot) on 791 exploration cells. Compare 20 historical shortlist entries with both references using native starts, bounded LM, 10 starts and an actual ceiling of 200 iterations. The user approved the staged comparison before full-pool reconstruction.
+- **Alternatives:** A common start mapped by parameter name can assign the wrong meaning to a symbol in an unrelated equation. Parent warm starts give inherited models additional information. The historical `symbfitrs` wrapper uses time budgets and parameter boxes and lacks an equivalent symbolic implementation of the clipped paper control. Defer these sensitivity analyses rather than changing the primary fitter between models.
+- **Evidence:** **[local]** `frontier/compare.py:evaluate` and `frontier/protocol.py:fit_model` clamp bounded LM to 100 iterations; D3-A uses `fit_training` directly. [Fitter benchmark](../SYMBFITRS_MUSE.md#fitting-benchmark) documents optimizer sensitivity. **[paper]** R4 supplies the reference model; R2 explains why selection on the same cells precludes independent validation. **[choice]** The iteration budget is an engineering choice, not a literature-derived optimum.
+- **Revisit fitter choice:** We filed [11 `symbfitrs` issues](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements) on 2026-12-15. Reassess a released version once we can reproduce the reference equations and compare deterministic budgets, bounds and output checks.
+- **Stop criteria:** A failed control, cohort or source mismatch, nonfinite result, or incomplete paired coverage blocks expansion. Repeat both controls and manual trial 46 under the identical protocol; a difference above `1e-5` in mean MSE for any of the three blocks expansion pending investigation. This numerical check is not a scientific effect-size threshold. Report any candidate failures rather than dropping them.
+
 ## Proposed choices (not yet accepted)
 
 ### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15

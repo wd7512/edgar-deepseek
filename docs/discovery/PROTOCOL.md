@@ -17,6 +17,37 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
 - **[Proposed]** One canonical protocol (fitter, starts, seed, `max_iter`/`fit_budget_ms`, cohort) is named in DECISIONS.md *before* refitting, applied to every
   candidate **and** both controls, written to a new directory. Cross-run claims use canonical refits only; `recorded_mse` is shown alongside, never pooled with them.
 
+### D3-A frozen shortlist pilot
+
+Frozen before the first canonical score, 2026-12-15 (DEC-G8). Use the
+[snapshot](legacy-167d0e0.sha256) and select the historical front by ascending
+recomputed `complexity` then published `refit_mse`, retaining strict MSE improvements.
+Exclude both flagged manual controls. Of 145 eligible journal rows, retain these
+one-based source lines in order (`M` manual, `P` Pareto):
+
+`M8 M12 M61 M14 M60 M70 M56 M19 M55 M23 M75 M24 M76 M32 M79 P65 M36 M39 M47 M46`.
+
+Compare with upstream `neuron_model_2_jax` and `paper_models.ai_model`. Use
+`strict-holdout-v1`, 791 exploration cells in original order, partition seed 881,
+trial split seed 0, fit seed 0. Native training estimators for controls, declared
+initials in canonical order for proposals, nine jittered starts (scale 0.5)
+in addition to the native start. No pruning or parent warm start. Bounded LM
+uses relative step 0.25, tolerance `1e-4`, at most 200 iterations, and the
+7,200-angle training-response guard with lowest-training-error fallback if all
+starts violate the band. This is not a hard parameter box.
+
+Report mean per-cell held-out trial MSE, training MSE, and paired differences
+(candidate minus each reference). Use common cell bootstrap draws, NumPy
+`default_rng(0)`, 10,000 resamples of 791 cells with replacement, percentile
+2.5 and 97.5 endpoints. Intervals are descriptive, conditional on this
+recording and shortlist, with no adjustment for selection or multiplicity.
+Repeat the two references and M46 for the DEC-G8 reproducibility check.
+Historical scores remain separate; this is not the full candidate front.
+
+Track the [11 `symbfitrs` requests](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements)
+as a follow-up to D3-A. Record the tested package version, stopping rules and
+constraints before running a separate comparison on the same shortlist and controls.
+
 ## 2. Data, cohorts and exposure
 
 **Disposition (DEC-G5):** The [inventory](EXPOSURE.md) found earlier evaluations in every historical cohort. Any prospective confirmation below requires newly eligible data. Only the 791 exploration cells are open for development.

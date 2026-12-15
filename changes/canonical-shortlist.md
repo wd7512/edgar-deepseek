@@ -1,0 +1,1 @@
+Freeze the 20-point historical discovery shortlist and a paired exploration-only benchmark against the double Gaussian and EDGAR paper model. The approved 200-iteration ceiling is distinct from the legacy 100-iteration cap.
