@@ -1,0 +1,1 @@
+Record the 68 Pareto-front equations from linear-100, linear-1000 and edgar-gaussian-1000 in experiments/pareto-equations.jsonl with their initial values, complexity, recorded MSE and canonical refit MSE; the bulk run data stays in the gitignored results/ directory.
