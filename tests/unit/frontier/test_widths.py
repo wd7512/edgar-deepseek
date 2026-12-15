@@ -93,7 +93,7 @@ def test_flat_and_nonfinite_rows_are_flagged_without_warnings():
     assert np.isnan(result["asymmetry"][1:]).all()
 
 
-def test_invalid_inputs_raise():
+def test_invalid_peak_width_inputs_raise():
     with pytest.raises(ValueError, match="two-dimensional"):
         peak_widths(np.ones(N))
     with pytest.raises(ValueError, match="at least"):

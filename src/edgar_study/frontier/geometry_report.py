@@ -475,6 +475,7 @@ def render(summary, audit, runs):
             else:
                 cells.append(_rms(result, name))
         lines.append(f"| {_escape(name)} | {' | '.join(cells)} |")
+    lines.append("")
     for run, result in zip(ordered_runs, matched_results, strict=True):
         lines.append(_coverage_line(f"seed {run['seed']}", result))
 
@@ -511,6 +512,7 @@ def render(summary, audit, runs):
             else:
                 cells.append(_rms(noiseless_results[control], name))
         lines.append(f"| {_escape(name)} | {' | '.join(cells)} |")
+    lines.append("")
     for control in CONTROLS:
         if control in noiseless_unavailable:
             lines.append(
