@@ -48,6 +48,25 @@ Each measurement has a separate evidence ID and label (`training`, `recorded` or
 schema versions before comparing records. Reproduce the tracked replay with
 `uv run pytest tests/unit/frontier/test_journals.py`.
 
+`frontier.wave_evidence.replay_wave(path)` reads version-4 checkpoints. An
+observation ID identifies a JSON location **within a specific file digest**.
+Resuming a run changes that digest; do not count both snapshots as separate
+replicates. Batch zero denotes seed roots, and later batches retain candidate
+positions, including failures. Read the saved wave status separately from the
+candidate's status. An interrupted run can have no active probe between batches.
+The unversioned manual wave is outside this reader; use the manual journal.
+
+Offline replay of the [frozen snapshots](legacy-167d0e0.sha256), 2026-12-15:
+
+| Run | State | Seed roots | Fitted proposals | Fit failures | Invalid | Duplicates | Total locations |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `linear-100` | Complete | 1 | 358 | 29 | 9 | 0 | 397 |
+| `linear-1000` | Exploring | 19 | 2,668 | 279 | 157 | 36 | 3,159 |
+| `edgar-gaussian-1000` | Exploring | 1 | 2,380 | 102 | 216 | 39 | 2,738 |
+
+Each run yielded as many distinct observation IDs as locations. These counts exclude
+the baseline. The published Pareto rows overlap this history; do not add the two pools.
+
 ## Minimum persisted evidence (proposed)
 
 | Record | Required information |
