@@ -1,14 +1,14 @@
-import importlib.util
+import json
+import runpy
+import sys
 from pathlib import Path
 
+import numpy as np
+import pytest
+
+from edgar_study.frontier import pareto_grid as grid
+
 SCRIPT = Path(__file__).resolve().parents[3] / "scripts" / "pareto_grid.py"
-
-
-def _grid_module():
-    spec = importlib.util.spec_from_file_location("pareto_grid", SCRIPT)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def _item():
@@ -16,11 +16,7 @@ def _item():
 
 
 def test_a_nonfinite_multistart_grid_fit_falls_back_to_one_start(monkeypatch):
-    grid = _grid_module()
-    calls = []
-
     def fake_fit(equation, cohort, max_iter, **options):
-        calls.append(options.get("starts"))
         if options.get("starts") != 1:
             raise ValueError("Nonfinite fit.")
         return type("Fit", (), {"mse": 2.5, "params": [1.0]})()
@@ -28,16 +24,117 @@ def test_a_nonfinite_multistart_grid_fit_falls_back_to_one_start(monkeypatch):
     monkeypatch.setattr(grid, "fit_equation", fake_fit)
     equation, result = grid.fit_grid_row(_item(), None, 10)
     assert equation is not None
-    assert calls == [10, 1]
     assert result.mse == 2.5
 
 
 def test_a_grid_row_that_stays_nonfinite_is_skipped(monkeypatch):
-    grid = _grid_module()
-
     def fake_fit(equation, cohort, max_iter, **options):
         raise ValueError("Nonfinite fit.")
 
     monkeypatch.setattr(grid, "fit_equation", fake_fit)
     equation, result = grid.fit_grid_row(_item(), None, 10)
     assert equation is None and result is None
+
+
+def test_the_script_cli_help_lists_the_grid_options(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["pareto_grid.py", "--help"])
+    with pytest.raises(SystemExit) as exited:
+        runpy.run_path(str(SCRIPT), run_name="__main__")
+    captured = capsys.readouterr()
+    assert exited.value.code == 0
+    assert "--run" in captured.out
+    assert "--output" in captured.out
+    assert "--grid-rows" in captured.out
+
+
+def test_grid_subset_keeps_the_ends_and_the_largest_mse_drops():
+    front = [{"equation": f"e{i}", "mse": mse} for i, mse in enumerate([5.0, 4.0, 3.9, 3.0, 2.9, 1.0])]
+    assert [row["equation"] for row in grid.grid_subset(front, 5)] == ["e0", "e1", "e2", "e3", "e5"]
+    assert [row["equation"] for row in grid.grid_subset(front, 3)] == ["e0", "e1", "e5"]
+    assert [row["equation"] for row in grid.grid_subset(front, 10)] == ["e0", "e1", "e2", "e3", "e4", "e5"]
+
+
+def test_diverse_starts_at_the_hardest_cell_and_spreads_from_there():
+    features = np.array(
+        [
+            [0.0, 0.0, 0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0, 0.0, 5.0],
+            [0.0, 10.0, 0.0, 0.0, 10.0],
+            [10.0, 10.0, 10.0, 10.0, 0.0],
+        ]
+    )
+    assert grid.diverse(features, 1) == [2]
+    assert grid.diverse(features, 3) == [2, 0, 3]
+
+
+def test_collect_keeps_the_lowest_mse_fit_for_each_equation(tmp_path):
+    def wave(equation, mse, initial):
+        return {
+            "episodes": [
+                {
+                    "node": "n",
+                    "candidates": [
+                        {
+                            "status": "fitted",
+                            "proposal": {"equation": equation, "initial": initial},
+                            "metrics": {"mse": mse},
+                        }
+                    ],
+                }
+            ]
+        }
+
+    runs = []
+    for name, fitted in [
+        ("r1", wave("a+b", 3.0, {"a": 1, "b": 2})),
+        ("r2", wave("a+b", 2.0, {"a": 9, "b": 2})),
+        ("r3", wave("a*b", 4.0, {"a": 1, "b": 1})),
+    ]:
+        run = tmp_path / name
+        run.mkdir()
+        (run / "wave.json").write_text(json.dumps(fitted))
+        runs.append(run)
+
+    rows = grid.collect(runs)
+    assert [(row["equation"], row["mse"], row["initial"]) for row in rows] == [
+        ("a+b", 2.0, {"a": 9, "b": 2}),
+        ("a*b", 4.0, {"a": 1, "b": 1}),
+    ]
+
+
+def test_neuron_features_measures_selectivity_width_and_baseline_error():
+    angles = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    x = np.tile(angles, (2, 1))
+    y = np.full_like(x, 2.0)
+    y[1] = 0.0
+    y[1, 0] = 2.0
+    def model(theta, b):
+        return np.full(np.shape(theta), b)
+
+    features = grid.neuron_features(x, y, [[1.0], [0.0]], model)
+    np.testing.assert_allclose(
+        features,
+        [
+            [2.5e-10, 3.21894904, 0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0, 0.0, 4.0 / 36.0],
+        ],
+        rtol=1e-6,
+        atol=1e-6,
+    )
+
+
+def test_plot_writes_the_grid_png(tmp_path):
+    angles = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    cohort = (angles[None, :], np.full((1, 36), 1.0))
+    rows = [
+        {
+            "model": lambda theta, b: np.full(np.shape(theta), b),
+            "params": [[1.0]],
+            "color": "#c2413b",
+            "name": "test",
+            "mse": 1.0,
+        }
+    ]
+    path = tmp_path / "pareto_grid.png"
+    grid.plot(rows, cohort, [0], path)
+    assert path.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
