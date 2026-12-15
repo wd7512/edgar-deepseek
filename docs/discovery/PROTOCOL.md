@@ -234,6 +234,7 @@ import json
 from pathlib import Path
 from edgar_study.frontier import all_trials, curve_audit, geometry_run, refit
 from edgar_study.frontier.geometry_report import render
+from edgar_study.frontier.power_extrema import audit_power_extrema
 
 base = Path("results/discovery")
 dataset = Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
@@ -248,6 +249,8 @@ for directory, summary, training in [
 ]:
     directory.mkdir(exist_ok=True)
     audit = curve_audit.audit(summary, *training)
+    extrema = audit_power_extrema(summary, training[1])
+    (directory / "extrema.json").write_text(json.dumps(extrema, allow_nan=False))
     (directory / "audit.json").write_text(json.dumps(audit, allow_nan=False))
     runs = []
     for seed in range(3):
