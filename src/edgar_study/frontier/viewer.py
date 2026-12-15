@@ -934,8 +934,10 @@ def _nav(active, theme="dark", step=None, base=""):
     suffix = "" if step is None else f"?step={int(step)}"
     other = "light" if theme == "dark" else "dark"
     toggle_label = "Light mode" if theme == "dark" else "Dark mode"
+    home = '<a href="/">← All runs</a>' if base else ""
     return (
         '<nav class="tabs" aria-label="Views">'
+        + home
         + "".join(
             f'<a class="{"active" if key == active else ""}" href="{href}{suffix}">{label}</a>'
             for key, href, label in links
@@ -1381,7 +1383,7 @@ def render_pareto_all(waves, charts=None, *, snapshot="", layout="", theme="dark
     other = "light" if theme == "dark" else "dark"
     toggle_label = "Light mode" if theme == "dark" else "Dark mode"
     nav = (
-        '<nav class="tabs" aria-label="Views"><a href="/">All runs</a><a class="active" href="/all">View all</a>'
+        '<nav class="tabs" aria-label="Views"><a href="/">← All runs</a><a class="active" href="/all">View all</a>'
         f'<button type="button" data-theme-toggle="{other}">{toggle_label}</button></nav>'
     )
     return (

@@ -398,6 +398,15 @@ def test_run_render_uses_base_for_nav_and_fetches():
     assert "dataset.base" in page
 
 
+def test_run_pages_link_back_to_the_all_runs_homepage():
+    from edgar_study.frontier.viewer import render_charts, render_pareto_all
+
+    back = '<a href="/">← All runs</a>'
+    assert back in render(_chart_wave(), base="/linear-100")
+    assert back in render_charts(_chart_wave(), _chart_grid(), base="/linear-100")
+    assert back in render_pareto_all([_chart_wave()])
+
+
 def _chart_wave():
     return {
         "baseline_exploration": {"mse": 2.86, "score": 28.65, "parameters": 5},
