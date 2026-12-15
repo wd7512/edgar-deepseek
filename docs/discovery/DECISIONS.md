@@ -30,6 +30,13 @@
 - **Rationale:** **[local]** `../../AGENTS.md` bans paid calls; `../KNOWLEDGE_FRONTIER.md` notes free access removes token cost, not compute, rate-limit, or repeated-viewing overfit risk. **[choice]** this is a budget/reproducibility constraint, not a claim that this model is scientifically best.
 - **Disconfirming test / stop trigger:** any nonzero charge, paid/plausibly-paid endpoint, or model-id mismatch in the ledger → halt probes; re-verify free access before resuming.
 
+### DEC-G5 — Historical cohort disposition — Accepted 2026-12-15
+
+- **Decision:** Continue development on the 791 exploration cells. Treat previous confirmation scores as descriptive. Keep selection and locked cells closed. Independent validation requires fresh data and a frozen analysis plan.
+- **Alternative:** Reshuffle the same recording. This changes labels without undoing historical access.
+- **Evidence:** **[local]** [Exposure inventory §§3–7](EXPOSURE.md) documents repeated evaluations, including full-recording analyses. It cannot establish whether each result influenced each candidate. **[paper]** R2 motivates separating selection from evaluation. **[choice]** This conservative disposition applies to new claims, not a retrospective rejection of every historical result.
+- **Revisit when:** An independently sourced recording has a verified identity, documented exposure history and predeclared processing, sampling and evaluation rules. Record its eligibility separately. This applies DEC-G2.
+
 ## Proposed choices (not yet accepted)
 
 ### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15

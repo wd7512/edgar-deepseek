@@ -8,6 +8,7 @@ Can we find a simpler tuning curve that predicts unseen responses and preserves 
 | --- | --- |
 | [Architecture and migration](ARCHITECTURE.md) | A boundary, persisted contract or compatibility promise changes |
 | [Scientific protocol](PROTOCOL.md) | A study is designed, before looking at its outcomes |
+| [Historical exposure inventory](EXPOSURE.md) | Evidence about access to a cohort changes |
 | [Decision log](DECISIONS.md) | A choice is proposed, adopted, rejected or superseded |
 | [Viewer design](VIEWER.md) | An analysis task, screen or acceptance check changes |
 
@@ -21,7 +22,7 @@ Move a row to done only with a commit or artifact and an acceptance result. Incl
 | --- | --- | --- | --- |
 | D0 | In review | Baseline and living plans | Links verified against the branch; decisions separated from proposals |
 | Q1 | Done | Restore the baseline quality checks | `fbb505f` moved grid generation into the tested package and retained the CLI. Eight grid tests passed and `uv run check` changed from exit 1 to 0. |
-| D1 | In review | Exposure inventory, zero-cost Muse check and exploration-only stop | Offline tests reject unknown/paid prices and prove a probe cannot advance to confirmation, including on resume |
+| D1 | Done | Exposure inventory, zero-cost Muse check and exploration-only stop | [Inventory](EXPOSURE.md) and `0331a5a`: offline tests reject unknown/paid prices and exercise resume. All 456 tests and five gates passed. Live API access remains unverified. |
 | D1a | Next | Enforce the one-request smoke budget across retries and repairs | Mock failed requests, resume and repair attempts; then follow [§9](PROTOCOL.md#9-short-free-only-muse-api-smoke-proposed-not-run-under-this-audit) only if free pricing can be verified |
 | D2 | Planned | Versioned run, candidate and evaluation identities | Replay tracked examples; flag missing provenance; keep independent attempts distinct |
 | D3 | Planned | Reproducible benchmark refits | Both references and shortlisted candidates evaluated under one declared protocol; publish paired differences and fit failures |

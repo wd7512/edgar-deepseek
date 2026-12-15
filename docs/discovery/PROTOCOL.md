@@ -18,6 +18,8 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
 
 ## 2. Data, cohorts and exposure
 
+**Disposition (DEC-G5):** The [inventory](EXPOSURE.md) found earlier evaluations in every historical cohort. Any prospective confirmation below requires newly eligible data. Only the 791 exploration cells are open for development.
+
 - **[Current]** One pinned recording only: `data/gratings_drifting_GT1_2019_04_12_1.npy`, SHA-256 pinned in `src/edgar_study/datasets.py:DATASET_SHA256` (any other file
   rejected by `load_dataset`). `prepare(..., "strict-holdout-v1")`: activity/concentration thresholds 0.4/0.55, responses scaled to norm 100, cell split seed 42 into
   discovery ½ · selection ¼ · locked-test remainder; `discovery_partition` (seed 881) splits discovery ¾ exploration / ¼ confirmation (791/264 cells in current manifests).
