@@ -81,6 +81,23 @@ Each `summary.json` includes ordered recording cell IDs, fitted parameters
 with column names and per-cell errors. Keep these files local. The two jobs
 ran concurrently, so their timings are unsuitable for comparing solver speed.
 
+After both jobs finish, use the reporting code from `5b81202` or later:
+
+```sh
+uv run python - <<'PY'
+import json
+from pathlib import Path
+from edgar_study.frontier import curve_audit, pilot_report, refit
+
+root = Path("results/discovery")
+primary = json.loads((root / "d3-a-5c7b04b/summary.json").read_text())
+repeat = json.loads((root / "d3-a-repeat-5c7b04b/summary.json").read_text())
+print(pilot_report.render(primary, repeat))
+dataset = Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
+print(json.dumps(curve_audit.audit(primary, *refit._load_exploration(dataset, Path.cwd())), allow_nan=False))
+PY
+```
+
 ## 2. Data, cohorts and exposure
 
 **Disposition (DEC-G5):** The [inventory](EXPOSURE.md) found earlier evaluations in every historical cohort. Any prospective confirmation below requires newly eligible data. Only the 791 exploration cells are open for development.
