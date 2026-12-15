@@ -220,6 +220,44 @@ of the first maximum. Report median width in degrees, median absolute
 absolute sine/cosine powers for negative, zero and subunit positive exponents
 at trigonometric zeros. This narrow check is not a general domain proof.
 
+#### Reproduce the three comparisons
+
+Start from the complete D3-A summary and the verified historical snapshot.
+The all-response fit refuses to overwrite a directory. To reuse a completed
+refit, omit the `all_trials.run` line and point `full` at its directory.
+Both targets use the same recorded angles for geometry, but each curve audit
+uses the training band from its own target.
+
+```sh
+VECLIB_MAXIMUM_THREADS=1 uv run python - <<'PY'
+import json
+from pathlib import Path
+from edgar_study.frontier import all_trials, curve_audit, geometry_run, refit
+from edgar_study.frontier.geometry_report import render
+
+base = Path("results/discovery")
+dataset = Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
+primary = json.loads((base / "d3-a-5c7b04b/summary.json").read_text())
+positive, full = base / "d4-positive-repeat", base / "d4-all-repeat"
+all_trials.run(primary, dataset, full)
+secondary = json.loads((full / "summary.json").read_text())
+recording = all_trials.load(primary, dataset)
+for directory, summary, training in [
+    (positive, primary, refit._load_exploration(dataset, Path.cwd())),
+    (full, secondary, recording),
+]:
+    directory.mkdir(exist_ok=True)
+    audit = curve_audit.audit(summary, *training)
+    (directory / "audit.json").write_text(json.dumps(audit, allow_nan=False))
+    runs = []
+    for seed in range(3):
+        result = geometry_run.run(summary, *recording, seed=seed)
+        (directory / f"geometry-{seed}.json").write_text(json.dumps(result, allow_nan=False))
+        runs.append(result)
+    (directory / "report.md").write_text(render(summary, audit, runs))
+PY
+```
+
 ## 8. Independent recordings
 
 - **[Current]** None: all splits are cells/trials within the one pinned recording, so "confirmation" means held-out cells, not an independent animal/session/recording.
