@@ -1,0 +1,62 @@
+# Viewer: living UI refactor plan
+
+> Status: proposal, 2026-12-15. Keep the stdlib server and offline assets. Split record projection, rendering and interaction behind the existing CLI. Index: [README.md](README.md) · Code: [viewer.py](../../src/edgar_study/frontier/viewer.py), [complexity.py](../../src/edgar_study/frontier/complexity.py), [cli.py](../../src/edgar_study/cli.py). Update this file whenever ranking, layout, or a data field changes.
+
+## 1. Ground truth today
+
+- CLI: `edgar frontier-view --run <dir|wave.json> | --runs <…> [--charts charts.json] [--port 8765]` (`--run`/`--runs` mutually exclusive); `serve()` is a loopback-only `ThreadingHTTPServer`.
+- Frontier `render()`: ≤12 ideas (`GRAPH_LIMIT`) = draggable SVG graph (`_graph`, click-vs-drag, `localStorage` layout) + inspector; >12 = browser (`_browser`): search, family filter, 24-card pages, pan/zoom overview map. Replay via `?step=`, play/½–4× speed; live pages poll a fragment (`since=<inode-mtime>`, 204 if unchanged) and preserve selection/expanded/scroll/search focus.
+- Charts `render_charts()`/`_pareto_figure()`: Pareto scatter from `fitted_rows()` (best recorded MSE per equation text, complexity `X.YYY`), clamped axis with triangle markers above cap, double-Gaussian (diamond) and EDGAR paper model (star) references from `charts.json`; clicking a point or row selects it and sets Curve A in the A−B difference canvas.
+- Neuron grid: `_matched_grid()` joins `charts.json` curves to the front **by equation text, never rank/refit**; bold MSE is the live/recorded score, `refit_mse` is shown only as “Curve refit …”. `scripts/pareto_grid.py` refits each front equation and writes curves+observed trials; `scripts/complexity_chart.py` is the offline PNG analogue.
+- Tests: `tests/unit/frontier/test_viewer.py` asserts on rendered strings/`_pareto_figure`/`curve()` with `_chart_wave()`/`_chart_grid()` fixtures — no dataset, network, or browser needed. New checks follow that pattern.
+
+## 2. Mock layout (target; stacks/reorders below 900px as today)
+
+```text
+┌ ←All runs  Frontier Charts  View-all            [theme] ┐
+│ provenance: run · status · batch n/N · cohort/fitter · snapshot │
+│ Frontier: [drag/click graph | map/cards+search+family] [inspector] │
+│ Charts:   [Pareto scatter] [selected: Pk recorded/refit/confirmed] │
+│           [A−B difference] [neuron rows] [text table alternative]   │
+└ footer: source file · charts.json? · equation probe id · params ┘
+```
+
+## 3. Data contract — three lanes, never merged
+
+| Lane | Source (existing) | Meaning | May drive |
+|---|---|---|---|
+| Recorded | `wave.episodes[].candidates[].metrics{mse,score,parameters,training_mse}` (+ seeds, `baseline_exploration`) | As-run fit; fitter/warm starts can differ per run | Today's Pareto, node cards, landing “Best MSE” — labelled “recorded” |
+| Refit | `charts.json rows[].mse` → `_matched_grid().refit_mse` | Separate refit (exploration cohort) that produced the curves | Curve display + Δ only; must **not** silently re-rank the front |
+| Confirmation | `wave.confirmation[]{outcome,metrics}`, `wave.claims{}` | Recorded outcome, not evidence of cohort freshness. Join the node to the exact frozen shortlist equation before displaying. | Badge/outcome panel only; absent = “No confirmation record” |
+
+- Show all three side-by-side per selected equation (`recorded 2.5000 · refit 2.7700 · confirmed —`), each `—` when its source is missing; no lane is inferred from another. Selection/locked results (`wave.selection`/`wave.locked`) are never rendered as “confirmed”.
+- A separate scientific view recomputes dominance over all compatible evaluations in a named candidate pool. Show coverage (evaluated/eligible), exclusions and the active metric in the heading, summary and URL. Refitting only the old front yields a shortlist comparison, not a reconstructed full front.
+- Combined **View all** keeps `_combined_wave()` semantics (run-prefixed nodes, dedupe by equation text) and names the contributing runs; a point found in several runs shows every run slug, not just the winner.
+
+## 4. Uncertainty and provenance
+
+- No CI exists in legacy `wave.json`. Label `Δrefit−recorded` as a protocol diagnostic. Show reference differences only for matched evaluations. Historical drift is not a tie threshold. For new estimates show interval method and resampling unit; missing inputs render `—`.
+- Provenance strip/footer (from fields already loaded): run slug/`run_label`, `status`, step/planned batches, `wave.config{fitter,starts,split}` when present, snapshot id, `charts.json` present/absent, per-equation probe id (`batch-index`, seed refits = batch 0), parameter set (`_parameter_set`), and curve-parameter provenance from `curve()` (`example` vs `mean` vs `initial · illustrative`).
+- Stale-grid honesty: a curve whose equation is off the current front shows “No saved curves · regenerate charts.json” (today's behaviour); a refit older than the wave is flagged by comparing snapshot ids when both are supplied, never by silently dropping the row.
+
+## 5. Interaction and accessibility (preserve, then complete)
+
+- Preserve: click toggles inspector (drag threshold 4px), `Enter`/`Space` activates SVG nodes/vertices/Pareto dots, `Escape` closes and refocuses the node, `aria-live` range/formula/caption, visible `:focus-visible`, MathML `aria-label` = equation source, light/dark (`?theme` + `localStorage`), baseline checkboxes hide references and disable diff options, Clear resets selection.
+- Complete: skip-link to main content; every colour-coded state also has text/shape (Pareto rank `P1…`, root ring, triangle-above-cap — already partly there); a visually-hidden/full text table of the scatter and diff values (canvas/SVG are not the only path); keyboard route search→card→inspector→Pareto button without a pointer; respect `prefers-reduced-motion` for animated emphasis (play remains user-initiated and pausable); verify both themes meet contrast for muted text, grid lines, and reference colours.
+- Live refresh must not steal focus or collapse open equations; replay step clamps to `[0,total]`; zoom (1–8×)/pan keeps the viewport centre (existing `data-zoom` behaviour).
+
+## 6. Phased implementation (no behaviour change until its phase says so)
+
+1. Labels + provenance strip only (recorded/refit/confirmed-triple in inspector and charts; footer). Ranking untouched.
+2. Uncertainty strip: `Δ` values and available intervals in the selected-point panel and table; `—` fallbacks fixture-tested.
+3. Confirmation panel from `wave.confirmation`/`claims` (outcome + metrics); no claims shown for manual/combined waves lacking the field.
+4. Accessibility completion: skip-link, scatter/diff text table, reduced-motion, theme contrast fixes.
+5. Scientific view (§3 guards): MSE vs complexity, spectrum discrepancy vs complexity and MSE vs spectrum discrepancy. Label metric versions and show missing geometry counts.
+
+## 7. Acceptance checks (`uv run pytest tests/unit/frontier/test_viewer.py`)
+
+- Fixture wave with all three lanes renders three distinct, labelled values; deleting `confirmation` yields “No confirmation record”, deleting `charts` yields “Neuron grid not built yet”, deleting curves yields “No saved curves” — and the legacy Pareto order is unchanged in all three cases.
+- Existing invariants still pass: grid scores follow the live equation not refit/order, front points join by equation identity, shared `observed` payload appears once, clamped-axis triangles, ranks `P1/P2` shared across ideas, replay shows batch-best only in replay, landing links/View-all and ←All runs on every page.
+- Combined wave with the same equation in two runs shows both slugs and one deduped point per lane; manual wave (where refit was promoted into `metrics.mse`) is labelled recorded=refit-source, not double-counted as an independent refit.
+- Accessibility strings/behaviour: skip-link, table alternative, `aria-live` regions, `tabindex`/`role` on interactive SVG, focus/Escape handlers present in both themes; keyboard-only walkthrough (search → card → inspector → Pareto rank → Charts point) reaches the same selected equation.
+- Manual smoke (no dataset): `uv run edgar frontier-view --run <fixture-run>` and `--runs … --charts …` on loopback; check frontier, charts, View all, replay scrub, live wait page (`{}` → “Waiting for the first batch”), and light/dark toggle.

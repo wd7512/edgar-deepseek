@@ -32,6 +32,8 @@ uv run edgar rescore --run results/runs/<run-id> --dataset $DATA
 
 ## Frontier search
 
+The [discovery infrastructure plan](docs/discovery/README.md) tracks the refactor, scientific protocol, viewer design and decision log.
+
 `frontier` defaults to Go (HY4 Flash Free, bounded LM). `--provider muse` selects
 Muse Ember 1.1 and symbfitrs (10 starts, 5 ms per neuron per start). Set `MUSE_API_KEY_FILE`,
 `MUSE_API_KEY` or `MUSE_DOTENV` for Muse. Both providers accept `--fitter adam`,

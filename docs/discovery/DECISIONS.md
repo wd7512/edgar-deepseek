@@ -1,0 +1,72 @@
+# Discovery decisions register
+
+**Living register — created and last reviewed 2026-12-15.** Index: [Discovery README](README.md). Append dated entries; never rewrite history — supersede it.
+
+**How to read.** Status: `Accepted` = binding until superseded; `Proposed` = not yet binding; `Superseded`/`Rejected` = closed. Evidence labels: **[paper]** = what a cited paper claims; **[local]** = this repo's code/docs/artifacts; **[choice]** = our inference or decision. A paper never endorses our G/P choices merely by being cited. IDs are stable and never reused.
+
+## Accepted guardrails
+
+### DEC-G1 — Freeze legacy compatibility — Accepted 2026-12-15
+- **Decision:** The six upstream modules in `src/edgar_upstream/` stay frozen at upstream commit `0943922` (no edits, no `__init__.py`); existing split, scoring, and artifact semantics stay compatible. New work is additive, or explicitly supersedes this entry.
+- **Alternatives rejected:** editing upstream in place; silently changing splits/scores/complexity so old artifacts change meaning.
+- **Rationale:** **[local]** `../../AGENTS.md` requires the freeze and `import_upstream` refuses to run if the modules differ; comparability of reruns depends on it.
+- **Disconfirming test / reversal trigger:** a legacy-compatibility/import-refusal check fails in a way no additive change can fix → open a superseding DEC with a migration and identical-output fixtures; never edit silently.
+
+### DEC-G2 — Separate exploration from confirmation; no new locked use pending exposure audit — Accepted 2026-12-15
+- **Decision:** Exploration panels/scores generate hypotheses only. Freeze hypothesis, prediction, comparison, and pass/fail rules before checking on confirmation neurons never shown in exploration. Selection/locked cells stay outside both loops; locked cells are used once for a final predeclared comparison. **No new locked (or selection) use until an exposure audit lists every cell, prompt, pool, and prior score that could have reached the search.**
+- **Alternatives rejected:** promoting exploration winners directly; reusing locked cells for tuning or model choice; treating repeated confirmation passes as independent evidence.
+- **Rationale:** **[paper]** Cawley & Talbot show optimising a finite-sample selection criterion overfits it and biases subsequent performance estimates. **[local]** `../LEAKAGE.md` documents a locked-cell leak via `test_loss` deduplication (fixed); `../KNOWLEDGE_FRONTIER.md` §§3–4 states the freeze-then-confirm rule.
+- **Disconfirming test / reversal trigger:** audit finds locked-derived information in panels, prompts, or candidate pools, or confirmation overlap with exploration panels → claims downgraded to exploratory and locked use stays closed. Synthetic-fixture check: a planted contrast must promote only after fresh confirmation.
+
+### DEC-G3 — Raw MSE retained as reference metric — Accepted 2026-12-15
+- **Decision:** Always report unpenalised raw MSE — with its exact definition, cohort/split, trials, and fitter protocol — alongside any penalised score, complexity, or spectral/selectivity readout. Composites never replace it, and MSEs from different cohorts/protocols are never compared as if common; sub-tolerance differences are ties, not wins.
+- **Alternatives rejected:** penalised/composite score only; pooling MSEs across cohorts, fitters, or windows.
+- **Rationale:** **[paper]** Mazurek et al. show readouts are incomparable unless defined identically: OI/DI vs OSI/DSI denominators differ, post-hoc choice of the preferred stimulus inflates weak cells, and they recommend circular-variance/vector measures instead. **[choice]** the same discipline applies to our MSE labels. **[local]** `../FITTING_BENCHMARK.md` shows fitter protocol alone moves error materially.
+- **Disconfirming test / reversal trigger:** audit finds a reported "MSE" mixing training/held-out trials, cohorts, or fitters → comparison withdrawn and refit under one common protocol (`edgar compare`).
+
+### DEC-G4 — Only free Muse Ember probes, with verified free API access — Accepted 2026-12-15
+- **Decision:** Model probes use only Muse Ember via a route verified free ($0) at call time; record model id, route, seed, and cost in the run log. No paid models, no `--allow-paid`, no silent fallback to a paid endpoint.
+- **Alternatives rejected:** best-available model regardless of cost; paid confirmation probe; assuming a familiar route is still free.
+- **Rationale:** **[local]** `../../AGENTS.md` bans paid calls; `../KNOWLEDGE_FRONTIER.md` notes free access removes token cost, not compute, rate-limit, or repeated-viewing overfit risk. **[choice]** this is a budget/reproducibility constraint, not a claim that this model is scientifically best.
+- **Disconfirming test / stop trigger:** any nonzero charge, paid/plausibly-paid endpoint, or model-id mismatch in the ledger → halt probes; re-verify free access before resuming.
+
+## Proposed choices (not yet accepted)
+
+### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15
+- **Proposal:** Keep the Pareto front (complexity vs raw MSE) as the primary shortlist/display; use any weighted/penalised score only as a sensitivity analysis with predeclared weights. Count numeric constants — including population-fixed constants tuned during exploration — in structural complexity, separately from free per-cell parameters, and list them explicitly.
+- **Alternatives:** a single weighted score (MSE + λ·complexity) as sole ranking; counting free parameters only (constants free); counting each constant as a full parameter.
+- **Rationale:** **[paper]** Deb et al.'s NSGA-II maintains a spread of non-dominated solutions without a preset trade-off weight on their test problems — support for feasibility, not proof for our search. **[local]** `../../src/edgar_study/frontier/complexity.py` defines complexity X.YYY (operators/constants counted, `params−1` joins free, π counts). **[choice]** a sole λ hides an arbitrary exchange rate; hidden constants would understate cost.
+- **Disconfirming test / acceptance trigger:** on a frozen candidate pool, sweep plausible λ and ablate/free each fixed constant (refit per-cell). If the weighted winner is stable across λ, confirms better, and no constant is carrying hidden fit, accept weighted ranking; if a "free" constant gains more than a predeclared tolerance when freed, it must be counted/disclosed.
+
+### DEC-P2 — Finite-window spectral comparison vs slope only — Proposed 2026-12-15
+- **Proposal:** Compare fitted-population eigenspectra to data/baselines as curves over one common finite window (locally rcvPCA/PCA log-eigenvalues, `n = 11..49` in `../../src/edgar_study/geometry.py`); report the power-law slope α (and Gaussian M where relevant) as a secondary summary, never alone. The asymptotic prediction α = 2(p_min+1) is a theory check, not a measurement substitute.
+- **Alternatives:** slope α only; inferring α from fitted p alone; changing the window per model.
+- **Rationale:** **[paper]** Tilbury et al. report eigenvalues ∝ n^−α with α = 2(p_min+1) for cuspy peaks (data 4.26, AI model 4.34) vs exponential decay (M) for analytic Gaussians. **[local]** our 11–49 window is a finite measurement (`geometry.py`), so crossover/level information exists that a single slope discards. **[choice]** name the window exactly — cf. DEC-G3/Mazurek on readout definitions.
+- **Disconfirming test / acceptance trigger:** compute fitted-population spectra for shortlist + double-Gaussian + EDGAR paper model under one protocol. If curve-distance and slope orderings agree across window sensitivities, slope summaries suffice (revise proposal); if they disagree, or analytic/cuspy synthetic curves match in slope but diverge as curves, slope-only is rejected.
+
+### DEC-P3 — Stochastic search/scheduling policies — Proposed 2026-12-15
+- **Proposal:** Use seeded stochastic policies for parent/branch/probe choice: record seed, candidate sets, effective probabilities, and draws; every eligible branch keeps nonzero probability; score-blind by default (temperature-guided only if the scheduler alone sees scores — the model never does).
+- **Alternatives:** deterministic greedy-by-score next step; unrecorded randomness (sampling temperature with no seed/probability log); permanently uniform choices.
+- **Rationale:** **[local]** `../KNOWLEDGE_FRONTIER.md` requires reconstructable scheduling, keeps shallow branches alive, and a negative result must not disqualify a branch. **[paper]** Cawley & Talbot imply greedy chasing of noisy finite-sample scores overfits the criterion. **[choice]** stochastic-but-logged exploration buys coverage with auditability.
+- **Disconfirming test / acceptance trigger:** replay test (same seed/config reproduces draws exactly; changing fit rankings alone cannot change score-blind scheduling, prompts, or panels) plus a matched-budget run comparison. If replay/logging fails, or stochastic coverage/confirmation hit-rate does not beat deterministic greedy on a predeclared exploration metric, reject or redesign.
+
+## References — papers (primary, auditable)
+
+- **[R1] Mazurek, Kager & Van Hooser (2014).** Robust quantification of orientation selectivity and direction selectivity. *Frontiers in Neural Circuits* 8:92. DOI [10.3389/fncir.2014.00092](https://doi.org/10.3389/fncir.2014.00092); [PMC4123790](https://pmc.ncbi.nlm.nih.gov/articles/PMC4123790/).
+- **[R2] Cawley & Talbot (2010).** On over-fitting in model selection and subsequent selection bias in performance evaluation. *JMLR* 11:2079–2107. [Publisher page/PDF](https://www.jmlr.org/papers/v11/cawley10a.html) (no DOI listed there).
+- **[R3] Deb, Pratap, Agarwal & Meyarivan (2002).** A fast and elitist multiobjective genetic algorithm: NSGA-II. *IEEE Transactions on Evolutionary Computation* 6(2):182–197. DOI [10.1109/4235.996017](https://doi.org/10.1109/4235.996017).
+- **[R4] Tilbury et al. (2025).** AI-discovered tuning laws explain neuronal population code geometry. *bioRxiv* v3. DOI [10.1101/2025.11.12.688086](https://doi.org/10.1101/2025.11.12.688086); local copy [../../papers/tilbury-et-al-2025-edgar-v3.pdf](../../papers/tilbury-et-al-2025-edgar-v3.pdf) (see [../../papers/README.md](../../papers/README.md)).
+
+**Local evidence (not literature):** [../../AGENTS.md](../../AGENTS.md) · [../LEAKAGE.md](../LEAKAGE.md) · [../KNOWLEDGE_FRONTIER.md](../KNOWLEDGE_FRONTIER.md) · [../FITTING_BENCHMARK.md](../FITTING_BENCHMARK.md) · complexity in [../../src/edgar_study/frontier/complexity.py](../../src/edgar_study/frontier/complexity.py) · spectral window in [../../src/edgar_study/geometry.py](../../src/edgar_study/geometry.py).
+
+## Template for a new decision
+
+Copy this block, assign the next unused ID (never reuse), and date it:
+
+- **DEC-__ — Title — Status:** Proposed | Accepted | Superseded | Rejected · **Date:** YYYY-MM-DD
+- **Decision/proposal:** one checkable sentence (cohort, window, weights, and locked-use status if relevant).
+- **Alternatives considered:** what was rejected/deferred, and why.
+- **Rationale:** **[choice]** our inference, stated separately from evidence.
+- **Evidence:** **[paper]** claims with DOI/link per citation above; **[local]** repo files/artifacts/commands with dates.
+- **Disconfirming test / reversal trigger:** predeclared metric, tolerance, cohort/protocol, and the result that would reverse or supersede this entry.
+- **Supersedes / superseded by:** DEC ids + dates, or —.

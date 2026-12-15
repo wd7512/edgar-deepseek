@@ -1,0 +1,99 @@
+# Discovery audit protocol (living)
+
+Status: living plan, not results. **[Current]** = behaviour in code/tracked artifacts today. **[Proposed]** = audit rule to freeze before
+the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); overview: [README.md](README.md). No score moves between protocols.
+
+## 1. Freeze the legacy front; refit canonically, separately
+
+- **[Current]** Legacy raw front = recorded metrics in `results/runs/{linear-100,linear-1000,edgar-gaussian-1000,manual}/wave.json` (gitignored) and
+  `experiments/pareto-equations.{md,jsonl}` (`recorded_mse`), plus `experiments/manual-trials.jsonl`, `experiments/seeds/{recovered-front,manual-front,edgar-peaky}.json`.
+  Values came from each run's own fitter/starts/warm starts/`--complexity-score`/spawn (`manifest.json`, `wave.json:config`).
+- **[Proposed] Freeze:** hash-copy those files to an audit snapshot; never overwrite `wave.json`/`charts.json` in place. The raw front stays a historical
+  record of what the search saw; cancelled/`exploring` runs are labelled as such, not completed.
+- **[Current]** Canonical refit tools exist but differ: `edgar compare` (`src/edgar_study/frontier/compare.py`, `native`|`common-start`, fitters `lm-bounded|adam` only)
+  writes `summary.json` with a full protocol block; `scripts/pareto_grid.py` and `frontier-manual` refit on exploration, 10 starts, `max_iter=200`. Legacy symbfitrs
+  bounds differ — `frontier/runner.py` refuses to resume them and directs users to refit via `--seed-ideas`.
+- **[Proposed]** One canonical protocol (fitter, starts, seed, `max_iter`/`fit_budget_ms`, cohort) is named in DECISIONS.md *before* refitting, applied to every
+  candidate **and** both controls, written to a new directory. Cross-run claims use canonical refits only; `recorded_mse` is shown alongside, never pooled with them.
+
+## 2. Data, cohorts and exposure
+
+- **[Current]** One pinned recording only: `data/gratings_drifting_GT1_2019_04_12_1.npy`, SHA-256 pinned in `src/edgar_study/datasets.py:DATASET_SHA256` (any other file
+  rejected by `load_dataset`). `prepare(..., "strict-holdout-v1")`: activity/concentration thresholds 0.4/0.55, responses scaled to norm 100, cell split seed 42 into
+  discovery ½ · selection ¼ · locked-test remainder; `discovery_partition` (seed 881) splits discovery ¾ exploration / ¼ confirmation (791/264 cells in current manifests).
+- **[Current exposure]** Exploration cells are fitted for every candidate and 10/batch are shown as images (`frontier/images.py:prepare_images`, image seed per wave;
+  panels plot *held-out* trials vs the parent fit). Confirmation cells are touched once per frontier run, after exploration (`runner.py:execute`). `edgar compare` accepts
+  only `exploration|confirmation|discovery`, refusing selection/locked cells; those are used only under `--finalize` (pick on selection, score locked once, resume blocked).
+- **[Proposed]** Keep a per-cohort exposure ledger: image views, fits, `compare` calls, manual/grid refits, with dates/args. One predeclared confirmation evaluation of a
+  frozen shortlist only after eligibility review; further peeking reclassifies those cells as exploration. Inspect `results/frontier/main-100/analysis/` all-cell summaries and trace downstream use before declaring any holdout independent. Unknown exposure is not a clean bill of health (DEC-G2).
+
+## 3. Training-only fitting
+
+- **[Current]** `frontier/protocol.py:fit_training/fit_model`, `frontier/symbfit.py:fit`: estimator and every start (own start + seeded per-cell jitter + optional parent warm
+  start replacing the last jitter) see training trials only; the winning start is chosen by training error (LM-bounded cap `0.25·(1+|p|)`, ≤100 iterations; symbfitrs 5 ms/start
+  default, winner by float32 training loss). Held-out trials only score. Trial split: seed 0 halves (`datasets.py:TRIAL_SEED`).
+- **[Proposed]** Freeze starts/seed/jitter/`relative_step`/guard/budget in the protocol block (`compare` records `SAME_PROTOCOL` fields and refuses `--against` mixes).
+  Audit fitter misses offline with `edgar fitbench` nesting violations (`frontier/bench.py`, `docs/FITTING_BENCHMARK.md`): a nested child's training error above its parent's
+  flags optimizer failure, not evidence about equations.
+
+## 4. Estimands, controls and uncertainty
+
+- **[Current]** Unit quantity: per-cell held-out MSE. Score = `10·MSE + 0.01·k` (`upstream.py:MSE_SCALE/PENALTY`); with `--complexity-score` the search instead uses
+  `10·MSE + 0.01·complexity` (both stored by `frontier-manual`). Controls: double Gaussian (upstream seed 2 via `frontier/fits.py:double_gaussian_parent`, 5 params) and paper
+  equation `paper_models.ai_model` (11 params, clipped). `compare.paired`: mean per-cell ΔMSE/Δscore vs each control, SE = SD(Δ)/√n. Regional estimand: 12×30° held-out-bin
+  MSE (`fits.py:measure`); runner confirmation rule = lower whole-curve MSE than baseline *and* every parent, no bin regressing >5% of the comparator's MSE.
+- **[Proposed]** Primary estimand: paired mean ΔMSE (candidate − control) on confirmation under the canonical protocol, per control. Secondary: Δscore under *both* penalty
+  versions (labelled, never mixed), worst-bin regression, fit-failure rate. Uncertainty: cell-bootstrap CI for ΔMSE (code gives SE only), with `n` cells/failures stated and
+  seed-to-seed spread (§6) reported separately, never pooled as cells. Cell intervals are conditional on this recording. Predeclare one primary contrast or adjust the family of confirmatory tests (e.g. Holm); freezing alone does not correct multiplicity. Harness drift ≈0.002 MSE
+  (`experiments/seeds/recovered-front.md`) is a caution to re-estimate by repeat exploration refits in Stage A, not a constant.
+
+## 5. Constants, clips and complexity
+
+- **[Current]** Grammar (`frontier/grammar.py`): ≤12 declared parameters, numbers ∈ [−100,100], `theta`/`pi` reserved; numeric constants in equation text are *fixed*, not
+  fitted. `frontier/complexity.py:complexity` counts operators + numeric constants + `pi` beyond the `k−1` free joins (X.YYY); the paper score ignores them. Implementation
+  constants are structure too: soft-cutoff gain 20 (grammar) vs `tanh(10·…)` (symbfitrs), clips in `curves.py` (σ∈[0.05,3], p∈[0.5,8]) and `paper_models.py` (widths ≥0.01,
+  exponents ∈[0.1,10]), symbfitrs per-parameter bounds.
+- **[Proposed]** Each audited equation gets a constants inventory: every literal, clip/bound, fixed population constant (cf. `experiments/seeds/manual-front.md`: these count
+  toward complexity, not parameter count), marked *chosen on exploration* where applicable. Freeing/perturbing constants is a new labelled trial, not a refit detail.
+
+## 6. Staged trials: stochastic seeds vs steering
+
+- **[Current]** Stochasticity: scheduler/image seeds (`--seed`, `image_seed=seed+wave`), LLM sampling (frontier temp 0.5, effort `none`/`low`). Steering (model never sees
+  scores): `--temperature`/`--rank-bias` guides, `--complexity-score`, `--spawn linear|double-gaussian`, `--seed-ideas`, `--graph` lanes (`frontier/ideas.py`, `prompts.py`).
+  Cleanest current steering design: `edgar prompt-ab` (`frontier/ab.py`) — fixed contexts/parents/images, first reply only.
+- **[Proposed] Stage A (offline, no API):** freeze legacy front (§1), canonical refit on exploration, estimate refit drift. Defer confirmation until after policy selection and eligibility review.
+  **Stage B (stochastic):** frozen config/prompt/fitter across a seed list fixed in DECISIONS.md; per-seed yield/front reported; seeds are replicates, not a menu.
+  **Stage C (steering):** one lever at a time, paired by context or seed (prompt-ab style where possible); estimand = paired yield/gain difference. Hold mode mix fixed when varying rank bias; the stock flag also changes modes. Match root counts and baseline visibility, count failed attempts against budget, and analyse inherited roots separately. Report improvement over batch zero at fixed parameter budgets and hypervolume gain using a frozen reference point.
+
+## 7. Geometry (population) claims
+
+- **[Current]** `src/edgar_study/geometry.py`: 256 bins × 6 repeats, CV-chosen smoothing, rcvPCA over 60 assignments (estimates may be ≤0, dropped by `_usable`), power-law/
+  Gaussian fits over dimensions **11–49** only, log or linear space. `scripts/paper_analysis/run.py` applies this to data/paper-model curves; no frontier candidate has a measured
+  fitted-population spectrum in tracked artifacts, and fitted shape parameters can collapse (e.g. exponent →2) — single-cell MSE buys no geometry claim.
+- **[Proposed]** Any geometry claim needs fitted-parameter populations (candidate + both controls) through the same pipeline, reporting α, M, fit space, retained-positive count,
+  and sensitivity to range/space/bin seed. Finite-window caveat, verbatim in reports: an 11–49 fit is a windowed description, not an asymptotic exponent, and dropping non-positive
+  eigenvalues truncates it.
+- **[Proposed]** Check periodicity, nonfinite or out-of-domain responses and unintended spikes between observations on a dense circular grid. Compare bandwidth, peak separation, asymmetry, opposite-direction response and vector selectivity against identically processed data. Record the response scale, baseline treatment and unreliable-cell exclusions. Inspect outliers rather than enforcing two equal-width lobes.
+- **[Proposed]** For DEC-P2, start with RMS log-eigenvalue differences on common positive ranks after trace normalisation. Freeze the rank mask rule and minimum coverage on synthetic controls first. Use matched sampling and noise for data and simulations; publish missing ranks and uncertainty, not just a single distance.
+
+## 8. Independent recordings
+
+- **[Current]** None: all splits are cells/trials within the one pinned recording, so "confirmation" means held-out cells, not an independent animal/session/recording.
+  `load_dataset`'s hard SHA pin blocks a second recording today.
+- **[Proposed]** Replication requires a second recording: record its hash/preparation in DECISIONS.md, parameterise the pin (separate code change), then run the frozen
+  canonical protocol untouched by the first recording's results.
+
+## 9. Short free-only Muse API smoke (proposed; not run under this audit)
+
+- **[Current]** `--provider muse` → `muse-ember-1.1` (`frontier/runner.py`); endpoint/key/log handling in `go_client.py` (`MUSE_API_KEY_FILE|MUSE_API_KEY|MUSE_DOTENV`,
+  `muse_calls.jsonl`, ledger cap $9.50); defaults symbfitrs/10 starts/5 ms, effort `low`, temp 0.5, 8192 tokens. But the runner only verifies the model *exists* for Muse —
+  unlike Go it does **not** check `is_free(...)`, so freeness is not established by current code.
+- **[Proposed smoke, blocked by D1]** Require verified zero pricing, explicit exploration-only termination and a request cap before trying the API. Omitting `--finalize` does **not** skip confirmation. Use a fresh directory, one wave, one batch, one proposal, one generation request including retries, seed 0, symbfitrs 10 starts at 5 ms/start. No fallback.
+  Pass only if the manifest and checkpoint identify exploration only, a valid proposal fits, logs account for the request and total cost is verified zero. Otherwise record the failure and stop.
+
+## 10. Reporting and amendment
+
+- **[Current]** Artifacts: `manifest.json` (SHA, seeds, cohort cell IDs, config), `wave.json` (prompts, draws, metrics), compare `summary.json` (protocol + per-cell MSE), API/spend logs.
+- **[Proposed]** Each audit claim ships: protocol fingerprint, exposure-ledger excerpt, legacy-vs-canonical table (side by side, unpooled), per-cell differences with CIs, failure
+  counts, constants inventory, geometry sensitivity if claimed. Amendments go in DECISIONS.md (date + rationale); a change after seeing confirmation results starts a new stage and
+  demotes prior confirmation cells to exploration. Report measured results including null/failed stages.

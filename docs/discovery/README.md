@@ -1,0 +1,51 @@
+# Discovery infrastructure
+
+**Working branch:** `refactor/discovery-infrastructure` · **Baseline:** `71c9780` · **Updated:** 2026-12-15
+
+Can we find a simpler tuning curve that predicts unseen responses and preserves the observed structure of the neural population? A faster search, a better fit and a better biological explanation are three separate results. Track each against a frozen baseline.
+
+| Living record | Update it when… |
+| --- | --- |
+| [Architecture and migration](ARCHITECTURE.md) | A boundary, persisted contract or compatibility promise changes |
+| [Scientific protocol](PROTOCOL.md) | A study is designed, before looking at its outcomes |
+| [Decision log](DECISIONS.md) | A choice is proposed, adopted, rejected or superseded |
+| [Viewer design](VIEWER.md) | An analysis task, screen or acceptance check changes |
+
+This is the current work plan for the frontier. The [earlier roadmap](../ROADMAP.md), [leakage audit](../LEAKAGE.md) and [knowledge frontier](../KNOWLEDGE_FRONTIER.md) document prior work. An old run command is not an approved study protocol.
+
+## Delivery board
+
+Move a row to done only with a commit or artifact and an acceptance result. Include the relevant decision ID in the change. Work down the dependencies; the viewer can start with synthetic records once the evaluation contract is agreed.
+
+| ID | State | Deliverable | Evidence needed to close |
+| --- | --- | --- | --- |
+| D0 | In review | Baseline and living plans | Links verified against the branch; decisions separated from proposals |
+| Q1 | Next | Restore the baseline quality checks | `uv run check` exits 1 at baseline: `tests/unit/frontier/test_pareto_grid.py` exercises `scripts/pareto_grid.py` without a mirrored package module. Extract the tested logic, retain the script entry point and rerun the checks. |
+| D1 | Next | Exposure inventory, zero-cost Muse check and exploration-only stop | Offline tests reject unknown/paid prices and prove a probe cannot advance to confirmation, including on resume |
+| D2 | Planned | Versioned run, candidate and evaluation identities | Replay tracked examples; flag missing provenance; keep independent attempts distinct |
+| D3 | Planned | Reproducible benchmark refits | Both references and shortlisted candidates evaluated under one declared protocol; publish paired differences and fit failures |
+| D4 | Planned | Complexity, shape and population diagnostics | Synthetic controls recover known behaviour; report sensitivity, missing results and uncertainty |
+| D5 | Planned | Comparable-front viewer | Pass [viewer checks](VIEWER.md) on mixed legacy and current records |
+| D6 | Blocked by D1–D5 | Matched search pilot | Frozen arms, budgets and seeds; replicate-level results including failed attempts |
+| D7 | Decision required | Independent validation | Document exposure disposition and secure an eligible evaluation sample before scoring |
+
+## Baseline to reproduce
+
+The [manual journal](../../experiments/manual-trials.jsonl) and [published Pareto rows](../../experiments/pareto-equations.jsonl) are tracked. Their [comparison notes](../../experiments/seeds/manual-front.md) report 20 pooled points using refit MSE. The latter file contains selected rows, not the entire search history. Recovering a different frontier under a new metric needs the discarded candidates too.
+
+Local checkpoints inspected at baseline (not shipped in Git):
+
+| Run | Scheduler seed | Roots | Completed batches | Confirmation |
+| --- | ---: | --- | ---: | --- |
+| `linear-100` | 0 | Single linear root, Gaussian hidden | 100/100 | Run |
+| `linear-1000` | 1 | 19 inherited roots, Gaussian eligible | 797/1000 | Absent |
+| `edgar-gaussian-1000` | 2 | Peaky seed, Gaussian eligible | 741/1000 | Absent |
+
+Read `config.seed_ideas`, `config.spawn`, `episodes[].parents` and `confirmation` in each `wave.json`, not the directory name. All three enabled complexity scoring without rank or temperature guidance. These runs cannot isolate the effect of seeding. Manual trials used a different fitter. Preserve both recorded and refitted scores.
+
+## Working agreement
+
+- The architect owns interfaces, scientific review, integration, checks and publication. Assign bounded implementation slices to Muse Ember 1.1 Free agents with an output contract and disjoint files. Integrate one change per commit on this branch.
+- For behaviour changes, record a failing output-based test first. Use offline fixtures, `uv run pytest`, `uv run gate` and `uv run check`. Follow [repository rules](../../AGENTS.md), including the frozen upstream boundary.
+- Update the board and decision history alongside implementation. Keep raw runs local; publish a compact manifest and reproducible summary. Record failed probes and deviations as well as successes.
+- Stop for a decision before changing the primary endpoint, spending a holdout, accepting a breaking format change or expanding a pilot into a campaign. Only verified free models are eligible.
