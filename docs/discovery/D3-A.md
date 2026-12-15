@@ -10,7 +10,7 @@ Manual 79 improved on the paper model in only 376 of 791 cells despite its
 lower mean error. Manual 46 improved on it in 471. These are cell counts,
 not repeated independent experiments. The complexity column measures the
 candidate expression grammar; neither control has been assigned a comparable
-structural score. Population geometry remains untested.
+structural score. See [D4](D4.md) for the all-response refit and population geometry.
 
 ## Run identity
 
