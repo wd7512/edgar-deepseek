@@ -59,6 +59,13 @@
 - **Revisit fitter choice:** We filed [11 `symbfitrs` issues](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements) on 2026-12-15. Reassess a released version once we can reproduce the reference equations and compare deterministic budgets, bounds and output checks.
 - **Stop criteria:** A failed control, cohort or source mismatch, nonfinite result, or incomplete paired coverage blocks expansion. Repeat both controls and manual trial 46 under the identical protocol; a difference above `1e-5` in mean MSE for any of the three blocks expansion pending investigation. This numerical check is not a scientific effect-size threshold. Report any candidate failures rather than dropping them.
 
+### DEC-G9 — Three exploration geometry comparisons — Accepted 2026-12-15
+
+- **Decision:** The user requested all three [D4 analyses](PROTOCOL.md#d4-three-comparisons). Retain the D3 fits, refit the same models on all responses, and examine noiseless fitted populations for both. Do not select a new endpoint or promote an equation using this analysis.
+- **Alternatives:** Positive-only fits alone confound response selection with model shape. All-response fits alone lose the link to D3. Noiseless PCA isolates model structure but cannot estimate how well models recover the recorded population under sampling noise.
+- **Evidence:** **[local]** Of 3,387,062 responses on these cells, 1,808,214 are zero. D3 used none of those. **[paper]** R4 motivates the spectral window and R1 cautions against comparing selectivity measures with different definitions. **[choice]** Retain each cell's D3 scale in both fits to isolate the change of target. This scale depends on recorded responses including some held-out trials; the comparisons are descriptive.
+- **Limits:** Missing common positive ranks preclude a full-window ranking. Rank or distance changes across repeat assignments or response targets count against robustness. An undefined angular subterm triggers individual review even if sampled predictions are finite. Report all fits and failures, with no post-hoc exclusions.
+
 ## Proposed choices (not yet accepted)
 
 ### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15

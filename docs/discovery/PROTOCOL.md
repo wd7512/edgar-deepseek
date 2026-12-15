@@ -182,6 +182,44 @@ to get residual `q`. Both `2*s` and `s*exp(0.5*q)` have fitted log-log slope
 respectively. Thus a slope can miss curvature even with no missing ranks.
 This checks the metric, not whether any fitted population matches the data.
 
+### D4 three comparisons
+
+Frozen before the all-response refit and empirical spectral comparisons
+(DEC-G9). Use the same 791 exploration IDs in the same order, both controls
+and all 20 candidates, with the original normalization for each cell:
+multiply every response by 100 divided by the L2 norm of the first 1,712
+positive responses. This retains the D3 scale, not an independent test split.
+
+1. **Matched recording.** Use D3 parameters, predicting at all 4,282 recorded
+   angles. D3 trained on a cell-specific positive-response subset; the
+   recording includes zeros. Bin observations and predictions identically in
+   256 directions × six repeats with `geometry.bin_repeats`. Add the same
+   rotated, mean-subtracted recording residuals (`independent_noise`) to each
+   model's binned predictions. Rotation preserves noise magnitudes but need not
+   remove every correlation. Use `geometry.rcvpca` on observations and simulations.
+2. **All-response sensitivity.** Fit on the shared 4,282-trial grid, including
+   zeros, with the same D3 solver settings and trial permutation seed 0
+   (2,141 train and 2,141 held out). Repeat the matched recording analysis.
+   Report paired MSE differences within target only.
+3. **Noiseless populations.** Evaluate each set of fitted parameters at 256
+   uniform bin centres and compare centred PCA spectra with both controls.
+   These distances are not estimates of agreement with recorded data.
+
+For each recording analysis use binning seed 0, then 1 and 2 as sensitivity
+checks, not independent replications. Report positive ranks and log-space
+α and Gaussian decay M on each spectrum's positive ranks 11–49. For distances
+use the common positive mask across all models within each analysis, trace
+normalise there, and require full 39-rank coverage for a full-window claim.
+Partial distances are diagnostics only; report omitted ranks. Do not interpret
+near-zero numerical PCA tails as evidence for a decay law.
+
+For peak shape, use the connected half-height width above each curve's
+minimum on the 7,200-angle grid. Interpolate the first crossing on each side
+of the first maximum. Report median width in degrees, median absolute
+`(right-left)/(right+left)`, ties and undefined widths. Screen fitted
+absolute sine/cosine powers for negative, zero and subunit positive exponents
+at trigonometric zeros. This narrow check is not a general domain proof.
+
 ## 8. Independent recordings
 
 - **[Current]** None: all splits are cells/trials within the one pinned recording, so "confirmation" means held-out cells, not an independent animal/session/recording.
