@@ -62,6 +62,28 @@ A `charts.json` beside a wave adds the neuron grid and EDGAR reference to its ch
 generate one with `scripts/pareto_grid.py --run <run> --output <dir>`, and pass a pooled
 `--charts` file to `--runs` for the same grid on **View all**.
 
+### Manually tested equations
+
+Rebuild the run from the tracked journal (no dataset needed), then include it on the overview and in **View all**:
+
+```bash
+uv run edgar frontier-manual
+uv run edgar frontier-view --runs results/runs/edgar-gaussian-1000 results/runs/linear-1000 results/runs/linear-100 results/runs/manual --charts results/runs/all-runs/charts.json
+```
+
+To fit and save one more trial with the grid's ten-start exploration protocol:
+
+```bash
+uv run edgar frontier-manual --equation 'b+a*cos(theta-m)' --initial '{"b":0.4,"a":1,"m":3}'
+```
+
+Each successful fit appends to `experiments/manual-trials.jsonl` and refreshes
+`results/runs/manual/wave.json`. Commit the journal to share additions. Replay keeps all
+attempts grouped by parameter count; charts exclude controls and use the best MSE for
+repeated equation text. Refresh the overview and charts to see new trials. Neuron
+grids are separate snapshots: rerun `scripts/pareto_grid.py` with `--run results/runs/manual`
+alone or alongside the other runs to refresh them.
+
 ## Develop
 
 ```bash

@@ -1,0 +1,177 @@
+[
+  {
+    "node": "manual-1p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 1p",
+    "text": "Trial 14, exploration refit MSE 3.061955.",
+    "routes": [],
+    "lane": "root",
+    "equation": "0.2+(2.6+1.3*cos(theta-m))/(1+11*sin(theta-m)**2)",
+    "initial": {
+      "m": 6.0
+    }
+  },
+  {
+    "node": "manual-2p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 2p",
+    "text": "Trial 70, exploration refit MSE 2.951931.",
+    "routes": [],
+    "lane": "root",
+    "equation": "0.3+(2.5+a*cos(theta-m))/(1+5*sin(theta-m)**2)**2",
+    "initial": {
+      "m": 4.0,
+      "a": 1.0
+    }
+  },
+  {
+    "node": "manual-3p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 3p",
+    "text": "Trial 55, exploration refit MSE 2.896038.",
+    "routes": [],
+    "lane": "root",
+    "equation": "0.4+(1.4+0.22*sqrt(abs(k))+a*cos(theta-m))*abs(cos(theta-m))**k",
+    "initial": {
+      "m": 6.0,
+      "k": 10.0,
+      "a": 1.0
+    }
+  },
+  {
+    "node": "manual-4p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 4p",
+    "text": "Trial 75, exploration refit MSE 2.856288.",
+    "routes": [],
+    "lane": "root",
+    "equation": "0.35+c*exp(a*cos(theta-m)+k*cos(2*(theta-m)))",
+    "initial": {
+      "m": 4.0,
+      "a": 0.6,
+      "c": 0.25,
+      "k": 2.0
+    }
+  },
+  {
+    "node": "manual-5p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 5p",
+    "text": "Trial 76, exploration refit MSE 2.847878.",
+    "routes": [],
+    "lane": "root",
+    "equation": "0.35+c*exp(a*cos(theta-p)+k*cos(2*theta-q))",
+    "initial": {
+      "p": 3.0,
+      "q": 3.0,
+      "a": 0.6,
+      "c": 0.3,
+      "k": 2.0
+    }
+  },
+  {
+    "node": "manual-6p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 6p",
+    "text": "Trial 79, exploration refit MSE 2.835477.",
+    "routes": [],
+    "lane": "root",
+    "equation": "0.3+c*exp(a*cos(theta-p)+k*cos(2*theta-q)+h/(1.25-cos(2*theta-q)))",
+    "initial": {
+      "p": 3.0,
+      "q": 3.0,
+      "a": 0.6,
+      "k": 1.0,
+      "c": 0.3,
+      "h": 0.3
+    }
+  },
+  {
+    "node": "manual-7p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 7p",
+    "text": "Trial 36, exploration refit MSE 2.828825.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)+h/(1.5-cos(2*theta-q)))",
+    "initial": {
+      "p": 3.0,
+      "q": 3.0,
+      "a": 0.6,
+      "k": 1.0,
+      "c": 0.3,
+      "b": 0.35,
+      "h": 0.6
+    }
+  },
+  {
+    "node": "manual-8p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 8p",
+    "text": "Trial 39, exploration refit MSE 2.825096.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)+h/(1.25-cos(2*theta-r)))",
+    "initial": {
+      "p": 3.0,
+      "q": 3.0,
+      "r": 3.0,
+      "a": 0.6,
+      "k": 1.0,
+      "c": 0.3,
+      "b": 0.35,
+      "h": 0.3
+    }
+  },
+  {
+    "node": "manual-9p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 9p",
+    "text": "Trial 47, exploration refit MSE 2.824290.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)+h/(1.25-cos(2*theta-r))+d*cos(4*theta-2*q))",
+    "initial": {
+      "p": 3.0,
+      "q": 3.0,
+      "r": 3.0,
+      "a": 0.6,
+      "k": 1.0,
+      "c": 0.3,
+      "b": 0.35,
+      "h": 0.3,
+      "d": 0.05
+    }
+  },
+  {
+    "node": "manual-10p",
+    "branch": "manual",
+    "mechanism": "manual",
+    "label": "Manual 10p",
+    "text": "Trial 46, exploration refit MSE 2.822141.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)+h/(1.25-cos(2*theta-r))+d*cos(4*theta-s))",
+    "initial": {
+      "p": 3.0,
+      "q": 3.0,
+      "r": 3.0,
+      "s": 3.0,
+      "a": 0.6,
+      "k": 1.0,
+      "c": 0.3,
+      "b": 0.35,
+      "h": 0.3,
+      "d": 0.05
+    }
+  }
+]
