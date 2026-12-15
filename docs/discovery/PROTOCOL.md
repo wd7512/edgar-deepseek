@@ -90,8 +90,9 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
 
 - **[Current]** `--provider muse` → `muse-ember-1.1` (`frontier/runner.py`); endpoint/key/log handling in `go_client.py` (`MUSE_API_KEY_FILE|MUSE_API_KEY|MUSE_DOTENV`,
   `muse_calls.jsonl`); defaults symbfitrs/10 starts/5 ms, effort `low`, temp 0.5, 8192 tokens. The frontier runner now requires explicit zero input and output prices and rejects unknown or nonzero pricing in the `cost` block. A provider response without this schema blocks generation.
-- **[Proposed smoke, blocked by D1]** Require verified zero pricing, explicit exploration-only termination and a request cap before trying the API. Omitting `--finalize` does **not** skip confirmation. Use a fresh directory, one wave, one batch, one proposal, one generation request including retries, seed 0, symbfitrs 10 starts at 5 ms/start. No fallback.
+- **[Smoke, blocked by pricing]** Require verified zero pricing, explicit exploration-only termination and a request cap before trying the API. Omitting `--finalize` does **not** skip confirmation. Use a fresh directory, `--provider muse --exploration-only --max-requests 1 --waves 1 --batches 1 --k 1 --seed 0`, symbfitrs 10 starts at 5 ms/start. No fallback.
   Pass only if the manifest and checkpoint identify exploration only, a valid proposal fits, logs account for the request and total cost is verified zero. Otherwise record the failure and stop.
+- **2026-12-15 preflight:** `GET https://api.meta.ai/v1/models` listed `muse-ember-1.1` without `cost`. `is_zero_priced` returned false. Stopped under DEC-G4 before loading data or constructing a prompt: zero generation attempts, zero fits, no cohort exposure. The OpenCode free subagent listing is a different route.
 
 ## 10. Reporting and amendment
 

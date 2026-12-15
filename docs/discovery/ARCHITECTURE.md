@@ -10,6 +10,20 @@ At `71c9780`, [runner.py](../../src/edgar_study/frontier/runner.py) checks the G
 2. Add an explicit exploration-only state to the persisted run policy. Make resume respect it. Test completed, interrupted and resumed runs with synthetic cohorts containing distinct sentinel values. Verify persisted cohort identities, results and terminal status; no confirmation metrics or downstream scores may appear.
 3. Once both checks pass, delegate one bounded Muse Ember API probe on exploration data. Record the exact request budget including repairs/retries, dataset and prompt fingerprints, response status, fit outcomes and stopping reason. A smoke run tests the plumbing; it cannot rank search policies.
 
+## Capped generation (D1a, DEC-G6)
+
+The frontier run lock serialises writers. `--max-requests N` belongs to the run, not to
+one conversation. Under the cap, `requests.jsonl` records reservations before transport;
+the provider call log records outcomes afterward. A missing outcome can mean interruption.
+Do not reconstruct the remaining budget from successful replies or `spend.jsonl`.
+The latter tracks list-equivalent cost, not proof of a free route. Keep the reservation
+ledger with the manifest and checkpoint on resume.
+
+Using the last slot can still yield a successful fit. A **denied** generation ends the
+run with `request_budget_exhausted` and a nonzero exit before any later cohort. Existing
+uncapped runs retain their prior policy. New smoke runs require both the cap and
+`--exploration-only`.
+
 ## Boundaries to extract incrementally
 
 | Responsibility | Starting point in `src/edgar_study/` | Target contract |

@@ -19,6 +19,13 @@ from edgar_study.datasets import (
 from edgar_study.upstream import MSE_SCALE, PENALTY, UPSTREAM_COMMIT, import_upstream
 
 
+def _positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
 def run_baseline(args):
     import jax
     import jax.numpy as jnp
@@ -234,6 +241,12 @@ def main():
     frontier.add_argument("--seed", type=int, help="Scheduler seed (0).")
     frontier.add_argument("--batches", type=int, help="Batches per wave (6).")
     frontier.add_argument("--waves", type=int, help="Number of waves (1).")
+    frontier.add_argument(
+        "--max-requests",
+        type=_positive_int,
+        help="Maximum live model requests for the whole run, including requests restored on resume "
+        "(persisted; resume must use the same cap).",
+    )
     source = frontier.add_mutually_exclusive_group()
     source.add_argument("--graph", type=Path, help="Use a fixed idea catalog.")
     source.add_argument(

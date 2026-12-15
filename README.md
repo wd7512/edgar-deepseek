@@ -38,6 +38,9 @@ Use `--exploration-only` for exploratory runs. The runner saves the shortlist an
 `exploration_complete` before evaluating confirmation cells. Resume preserves this choice.
 Without it, completed searches normally proceed to confirmation. `--finalize` is incompatible
 with exploration-only mode. Muse generation requires explicit zero pricing in the provider catalog.
+Use `--max-requests 1` for a one-request smoke run. The limit covers all generation
+attempts across the run, including transport retries, follow-ups and resumes. It is
+independent of the number of proposed equations (`--k`) and conversation turns (`--patience`).
 
 `frontier` defaults to Go (HY4 Flash Free, bounded LM). `--provider muse` selects
 Muse Ember 1.1 and symbfitrs (10 starts, 5 ms per neuron per start). Set `MUSE_API_KEY_FILE`,
@@ -45,9 +48,9 @@ Muse Ember 1.1 and symbfitrs (10 starts, 5 ms per neuron per start). Set `MUSE_A
 `--fitter symbfitrs` or `--fitter lm-bounded`.
 
 ```bash
-uv run edgar frontier --dataset "$DATA" --output results/runs/fresh --provider muse --complexity-score
-uv run edgar frontier --dataset "$DATA" --output results/runs/linear-100 --provider muse --spawn linear --batches 10 --waves 10 --complexity-score
-uv run edgar frontier --dataset "$DATA" --output results/runs/inherited --provider muse --complexity-score --seed-ideas results/runs/fresh
+uv run edgar frontier --dataset "$DATA" --output results/runs/fresh --provider muse --exploration-only --max-requests 1 --waves 1 --batches 1 --k 1 --seed 0
+uv run edgar frontier --dataset "$DATA" --output results/runs/linear-100 --provider muse --exploration-only --spawn linear --batches 10 --waves 10 --complexity-score
+uv run edgar frontier --dataset "$DATA" --output results/runs/inherited --provider muse --exploration-only --complexity-score --seed-ideas results/runs/fresh
 uv run edgar frontier --dataset "$DATA" --output results/runs/inherited --resume
 ```
 

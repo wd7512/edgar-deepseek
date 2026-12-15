@@ -37,6 +37,13 @@
 - **Evidence:** **[local]** [Exposure inventory §§3–7](EXPOSURE.md) documents repeated evaluations, including full-recording analyses. It cannot establish whether each result influenced each candidate. **[paper]** R2 motivates separating selection from evaluation. **[choice]** This conservative disposition applies to new claims, not a retrospective rejection of every historical result.
 - **Revisit when:** An independently sourced recording has a verified identity, documented exposure history and predeclared processing, sampling and evaluation rules. Record its eligibility separately. This applies DEC-G2.
 
+### DEC-G6 — Count generation attempts before dispatch — Accepted 2026-12-15
+
+- **Decision:** A capped frontier run reserves one slot before each generation POST, including retries, checks and repairs. An interrupted request consumes its slot. The run keeps the same cap on resume. A catalog lookup is metadata only. DEC-G4 still applies independently.
+- **Alternatives:** Counting successful responses loses timeouts; counting proposals misses retries; resetting the counter at each process start makes a one-request probe repeatable by accident.
+- **Evidence:** **[local]** `go_client.py` can retry a single call and `frontier/agent.py` can request follow-ups. **[choice]** Losing an unused reservation in a crash is preferable to exceeding a declared budget.
+- **Stop trigger:** More generation POSTs than reservations, silent budget resets or advancement to confirmation after denial invalidate the probe. Reproduce with offline transport and resume fixtures before re-enabling it.
+
 ## Proposed choices (not yet accepted)
 
 ### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15

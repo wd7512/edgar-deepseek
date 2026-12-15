@@ -41,7 +41,15 @@ from edgar_study.frontier.seed import (
     linear_seed,
 )
 from edgar_study.frontier.warm import Parent, declared_probes, warm_start
-from edgar_study.go_client import ChatClient, Ledger, fetch_models, is_free, is_zero_priced, load_key
+from edgar_study.go_client import (
+    ChatClient,
+    Ledger,
+    RequestBudgetExhausted,
+    fetch_models,
+    is_free,
+    is_zero_priced,
+    load_key,
+)
 from edgar_study.upstream import MSE_SCALE, PENALTY, import_upstream
 
 MODEL = "hy4-flash-free"
@@ -78,6 +86,7 @@ class Search:
     fit_budget_ms: float = 5.0
     spawn: str = "double-gaussian"
     exploration_only: bool = False
+    max_requests: int | None = None
 
     def __post_init__(self):
         if min(self.batches, self.k, self.waves, self.starts) < 1 or min(self.seed, self.patience) < 0:
@@ -94,6 +103,12 @@ class Search:
             raise ValueError("Choose a known fitter and positive fit budget.")
         if self.spawn not in ("double-gaussian", "linear"):
             raise ValueError("Spawn must be double-gaussian or linear.")
+        if self.max_requests is not None and (
+            isinstance(self.max_requests, bool)
+            or not isinstance(self.max_requests, int)
+            or self.max_requests < 1
+        ):
+            raise ValueError("Maximum requests must be positive.")
 
 
 def _write(path, data):
@@ -127,6 +142,12 @@ async def execute(
 
     With `exploration_only`, exploration still runs and a shortlist is recorded, but the run stops
     there with status `exploration_complete`: no confirmation, selection or locked-test evaluation.
+
+    With `max_requests`, a `RequestBudgetExhausted` from any turn of a conversation (including a repair)
+    stops exploration immediately: the partial episode and shortlist are checkpointed with status
+    `request_budget_exhausted`, and no later batch or cohort is evaluated. Resuming such a checkpoint
+    returns it unchanged. A successful final allowed request is not itself exhaustion; the run completes
+    normally if no further request is needed.
     """
     search = Search(**options)
     if search.exploration_only and final is not None:
@@ -217,6 +238,22 @@ async def execute(
             return
         references[node], metrics[node], lineage[node] = candidate, result, parents
 
+    def record_requests_used():
+        if search.max_requests is None:
+            return
+        wave["requests_used"] = int(proposer.requests_used)
+
+    def current_shortlist():
+        return {
+            node: {
+                "equation": eq.text,
+                "initial": eq.initial,
+                "exploration": metrics[node],
+                "parents": lineage[node],
+            }
+            for node, eq in references.items()
+        }
+
     if resume:
         saved = json.loads(path.read_text())
         explored.update(saved.get("baseline_exploration") or {})
@@ -230,11 +267,18 @@ async def execute(
             previous["spawn"] = "double-gaussian"
         if "exploration_only" not in previous:
             previous["exploration_only"] = False
+        if "max_requests" not in previous:
+            previous["max_requests"] = None
         if previous != config:
             raise ValueError("Run checkpoint does not match this frontier configuration.")
         if not discovery and saved["idea_catalog"] != json.loads(json.dumps(wave["idea_catalog"])):
             raise ValueError("Run checkpoint does not match the idea catalog.")
-        if saved["status"] in {"complete", "no_fitted_equations", "exploration_complete"}:
+        if saved["status"] in {
+            "complete",
+            "no_fitted_equations",
+            "exploration_complete",
+            "request_budget_exhausted",
+        }:
             return saved
         if "selection" in saved:
             raise ValueError("Cannot resume after selection has started; locked tests are one-shot.")
@@ -469,21 +513,26 @@ async def execute(
         except ValueError as exc:
             event["error"] = str(exc)
         if batch is not None:
-            event.update(await converse(proposer, batch, prompt, Probe(event, step), k=k, patience=patience))
+            try:
+                event.update(
+                    await converse(proposer, batch, prompt, Probe(event, step), k=k, patience=patience)
+                )
+            except RequestBudgetExhausted:
+                event.update(reply=None, turns=[], ended="request_budget_exhausted")
         log.info("Frontier episode %s: %s (%s images)", step + 1, node, event.get("images"))
         del wave["active_probe"]
         track_proposals(event)
         wave["episodes"].append(event)
+        record_requests_used()
+        exhausted = event.get("ended") == "request_budget_exhausted"
+        if exhausted:
+            wave["shortlist"] = current_shortlist()
+            wave["status"] = "request_budget_exhausted"
         _write(path, wave)
-    wave["shortlist"] = {
-        node: {
-            "equation": eq.text,
-            "initial": eq.initial,
-            "exploration": metrics[node],
-            "parents": lineage[node],
-        }
-        for node, eq in references.items()
-    }
+        if exhausted:
+            return json.loads(path.read_text())
+    record_requests_used()
+    wave["shortlist"] = current_shortlist()
     if search.exploration_only:
         wave["status"] = "exploration_complete"
         _write(path, wave)
@@ -561,6 +610,10 @@ class _Live:
         self.client = client
         self.options = dict(model=model, effort="low" if model == MUSE_MODEL else "none", temperature=0.5)
 
+    @property
+    def requests_used(self):
+        return self.client.requests_used
+
     async def submit(self, batch, prompt):
         return await self.retry(batch, prompt, ())
 
@@ -593,6 +646,8 @@ def settings(args, saved=None):
         previous["spawn"] = "double-gaussian"
     if saved is not None and previous and "exploration_only" not in previous:
         previous["exploration_only"] = False
+    if saved is not None and previous and "max_requests" not in previous:
+        previous["max_requests"] = None
     provider = getattr(args, "provider", previous.get("provider", "go"))
     muse = provider == "muse"
     fitter = getattr(
@@ -687,8 +742,17 @@ def _run(args, output):
         return x[rows], y[rows]
 
     async def wave():
+        client_kwargs = {}
+        if options.get("max_requests") is not None:
+            client_kwargs = {"max_requests": options["max_requests"], "resume": args.resume}
         client = ChatClient(
-            output, Ledger(output / "spend.jsonl"), output.name, [model], provider=provider, max_tokens=8192
+            output,
+            Ledger(output / "spend.jsonl"),
+            output.name,
+            [model],
+            provider=provider,
+            max_tokens=8192,
+            **client_kwargs,
         )
         try:
             final = (

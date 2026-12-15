@@ -21,6 +21,7 @@ import numpy as np
 from edgar_study.frontier.grammar import InvalidEquation, compile_equation
 from edgar_study.frontier.replies import InvalidReply, decode_json
 from edgar_study.frontier.warm import complete_map
+from edgar_study.go_client import RequestBudgetExhausted
 
 PATIENCE = 3
 LARGEST_START_VALUE = 1e6
@@ -143,7 +144,12 @@ def _instruction(text, expected, k, last):
 
 
 async def converse(proposer, batch, prompt, session: Session, *, k: int, patience: int = PATIENCE) -> dict:
-    """Run one batch's conversation. Returns the first reply, each follow-up turn and how it ended."""
+    """Run one batch's conversation. Returns the first reply, each follow-up turn and how it ended.
+
+    A denied follow-up request (`RequestBudgetExhausted` from a retry) returns the transcript so far
+    with `ended="request_budget_exhausted"`: the first reply and every completed turn are preserved,
+    and no turn is recorded for the denied request itself.
+    """
     reply = await proposer.submit(batch, prompt)
     transcript = {"reply": reply, "turns": []}
     history: list[tuple[str, str]] = []
@@ -194,5 +200,9 @@ async def converse(proposer, batch, prompt, session: Session, *, k: int, patienc
             return transcript
         instruction = _instruction(text, expected, k, last=len(history) + 1 >= patience)
         history.append((reply or "", instruction))
-        reply = await proposer.retry(batch, prompt, list(history))
+        try:
+            reply = await proposer.retry(batch, prompt, list(history))
+        except RequestBudgetExhausted:
+            transcript["ended"] = "request_budget_exhausted"
+            return transcript
         transcript["turns"].append({"kind": kind, "instruction": instruction, "reply": reply})
