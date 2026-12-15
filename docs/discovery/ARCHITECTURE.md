@@ -81,6 +81,29 @@ Offline replay of the [frozen snapshots](legacy-167d0e0.sha256), 2026-12-15:
 Each run yielded as many distinct observation IDs as locations. These counts exclude
 the baseline. The published Pareto rows overlap this history; do not add the two pools.
 
+## New exploration runs: sidecar contract (DEC-G7)
+
+`manifest.json` links a run to `provenance.jsonl` by `provenance_run_id`. Create a
+new ID for each execution, even with the same policy and seeds. The first line
+binds the run to its source revision and input metadata. Following records identify
+committed attempts and their evaluations. This is distinct from `requests.jsonl`:
+a failed transport can spend a request without producing an equation.
+
+The checkpoint determines which attempts are committed. Recover a missing suffix
+only when the sidecar is an exact prefix of the expected records. Stop on a
+conflict, partial line or missing linked file. Keep legacy runs without a link
+as legacy; do not manufacture an execution identity during resume. Reconciliation
+runs at resume and on exit. During a running search the ledger may lag the checkpoint;
+an abrupt process kill can leave a suffix to recover. A partial JSON line requires
+review rather than automatic truncation.
+
+Synthetic scale check (2026-12-15): 1,000 batches × four identical fitted
+`a*cos(theta)` proposals generated 8,000 attempt/evaluation rows. Reopening and
+reconciling the same checkpoint appended zero rows. With a minimal fixture header
+the file occupied 4,750,810 bytes; projection plus initial write took 0.42 s,
+and reopen plus replay took 0.79 s on this checkout. These single-run timings
+describe ledger overhead only.
+
 ## Minimum persisted evidence (proposed)
 
 | Record | Required information |

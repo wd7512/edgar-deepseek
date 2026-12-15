@@ -44,6 +44,13 @@
 - **Evidence:** **[local]** `go_client.py` can retry a single call and `frontier/agent.py` can request follow-ups. **[choice]** Losing an unused reservation in a crash is preferable to exceeding a declared budget.
 - **Stop trigger:** More generation POSTs than reservations, silent budget resets or advancement to confirmation after denial invalidate the probe. Reproduce with offline transport and resume fixtures before re-enabling it.
 
+### DEC-G7 — Keep new-run provenance beside the checkpoint — Accepted 2026-12-15
+
+- **Decision:** Use a versioned append-only sidecar for new exploration runs. A fresh run gets its own identity even with identical inputs. The checkpoint owns committed search progress. On resume, verify the sidecar against that progress before extending it.
+- **Alternative:** Embedding all provenance in each `wave.json` snapshot would simplify atomic replacement but enlarge checkpoint rewrites and couple legacy readers to the evidence schema.
+- **Evidence:** **[choice]** User selected sidecar storage. **[local]** The [frozen inputs](legacy-167d0e0.sha256) include two interrupted version-4 waves. Their source locations identify observations, not independent executions.
+- **Reversal trigger:** A resumed fixture duplicates or drops an attempt, changes its identity, accepts a conflicting history or exposes raw prompts. Block provenance-based comparisons until replay reconciles exactly.
+
 ## Proposed choices (not yet accepted)
 
 ### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15

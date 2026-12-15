@@ -96,7 +96,7 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
 
 ## 10. Reporting and amendment
 
-- **[Current]** Artifacts: `manifest.json` (SHA, seeds, cohort cell IDs, config), `wave.json` (prompts, draws, metrics), compare `summary.json` (protocol + per-cell MSE), API/spend logs.
+- **[Current]** Artifacts: `manifest.json` (dataset SHA, seeds, cohort cell IDs, config), `wave.json` (prompts, draws, metrics), compare `summary.json` (protocol + per-cell MSE), API/spend logs. Capped runs reserve attempts in `requests.jsonl`. New exploration-only runs link to [versioned provenance](ARCHITECTURE.md#new-exploration-runs-sidecar-contract-dec-g7) in `provenance.jsonl`. The header checks the current Git revision on resume; keep the original checkout available. The revision does not identify uncommitted edits.
 - **[Proposed]** Each audit claim ships: protocol fingerprint, exposure-ledger excerpt, legacy-vs-canonical table (side by side, unpooled), per-cell differences with CIs, failure
   counts, constants inventory, geometry sensitivity if claimed. Amendments go in DECISIONS.md (date + rationale); a change after seeing confirmation results starts a new stage and
   demotes prior confirmation cells to exploration. Report measured results including null/failed stages.

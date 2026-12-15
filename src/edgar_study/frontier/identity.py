@@ -19,21 +19,20 @@ def _validate_value(value: object) -> None:
         raise ValueError(f"unsupported payload value type: {type(value).__name__}")
 
 
+def canonical_json(value: object) -> str:
+    """Encode versioned evidence with deterministic object order and finite numbers."""
+    _validate_value(value)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
 def fingerprint(kind: str, payload: dict) -> str:
     """Return a deterministic SHA256 fingerprint of a payload under a domain kind."""
     if not isinstance(kind, str):
         raise ValueError("kind must be a string")
     if not isinstance(payload, dict):
         raise ValueError("payload must be a dict")
-    _validate_value(payload)
     envelope = {"kind": kind, "payload": payload, "schema_version": SCHEMA_VERSION}
-    canonical = json.dumps(
-        envelope,
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
-    )
+    canonical = canonical_json(envelope)
     return hashlib.sha256(b"edgar-deepseek.identity\x00" + canonical.encode("utf-8")).hexdigest()
 
 

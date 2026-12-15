@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from edgar_study.datasets import DISCOVERY_PARTITION_SEED, discovery_partition, load_dataset, prepare
+from edgar_study.engine import git_sha
 from edgar_study.frontier.agent import FRESH, PATIENCE, check_proposal, check_report, converse
 from edgar_study.frontier.complexity import complexity
 from edgar_study.frontier.fits import double_gaussian_parent, measure
@@ -30,6 +31,7 @@ from edgar_study.frontier.ideas import (
 from edgar_study.frontier.images import ParentFit, prepare_images
 from edgar_study.frontier.prompts import generated_prompt, idea_prompt, tool_note
 from edgar_study.frontier.protocol import STARTS, solve
+from edgar_study.frontier.provenance import EVALUATOR_VERSION, records, run_metadata
 from edgar_study.frontier.replies import InvalidReply, decode, decode_json, equation_list
 from edgar_study.frontier.seed import (
     BASE,
@@ -40,6 +42,7 @@ from edgar_study.frontier.seed import (
     baseline_node,
     linear_seed,
 )
+from edgar_study.frontier.sidecar import Sidecar
 from edgar_study.frontier.warm import Parent, declared_probes, warm_start
 from edgar_study.go_client import (
     ChatClient,
@@ -697,7 +700,7 @@ def _run(args, output):
         "idea_source",
         "fit_protocol",
     )
-    saved = {key: v for key, v in previous.items() if key not in split}
+    saved = {key: v for key, v in previous.items() if key not in split and key != "provenance_run_id"}
     if previous and "fit_protocol" not in previous:
         saved.update(provider="go", fitter="lm-bounded", fit_budget_ms=5.0)
         saved.setdefault("complexity_score", False)
@@ -735,8 +738,39 @@ def _run(args, output):
         raise SystemExit(f"{model} unavailable or missing required Go free/PNG support.")
     if provider == "muse" and not is_zero_priced(entry):
         raise SystemExit(f"{model} unavailable or not verified zero-priced.")
+    sidecar = None
+    if options["exploration_only"]:
+        linked = previous.get("provenance_run_id") if args.resume else None
+        sidecar_path = output / "provenance.jsonl"
+        if linked is not None or not args.resume:
+            sidecar = Sidecar(
+                sidecar_path,
+                resume=args.resume,
+                header=run_metadata(
+                    {**manifest, "evaluator": EVALUATOR_VERSION},
+                    git_sha(Path(__file__).resolve().parent),
+                ),
+            )
+            if linked is not None and sidecar.run_id != linked:
+                raise SystemExit("Run manifest provenance_run_id does not match the provenance sidecar.")
+            if not args.resume:
+                manifest["provenance_run_id"] = sidecar.run_id
+        elif sidecar_path.exists():
+            raise SystemExit("Provenance sidecar exists without a manifest provenance_run_id.")
     if not args.resume:
         _write(manifest_path, manifest)
+
+    def reconcile_sidecar():
+        if sidecar is None:
+            return
+        checkpoint_path = output / "wave.json"
+        if not checkpoint_path.is_file():
+            return
+        checkpoint = json.loads(checkpoint_path.read_text())
+        sidecar.reconcile(records({**checkpoint, "evaluator": EVALUATOR_VERSION}, sidecar.run_id))
+
+    if args.resume and sidecar is not None:
+        reconcile_sidecar()
 
     def cohort(rows):
         return x[rows], y[rows]
@@ -772,7 +806,10 @@ def _run(args, output):
         finally:
             await client.close()
 
-    result = asyncio.run(wave())
+    try:
+        result = asyncio.run(wave())
+    finally:
+        reconcile_sidecar()
     print(f"{result['status']}: {output / 'wave.json'}")
     if result["status"] not in ("complete", "exploration_complete"):
         raise SystemExit(1)

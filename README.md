@@ -42,6 +42,11 @@ Use `--max-requests 1` for a one-request smoke run. The limit covers all generat
 attempts across the run, including transport retries, follow-ups and resumes. It is
 independent of the number of proposed equations (`--k`) and conversation turns (`--patience`).
 
+Keep the run directory together when resuming. New exploration-only runs link
+`manifest.json` to an append-only `provenance.jsonl` for proposal and fit evidence.
+`wave.json` records committed progress. For capped runs, `requests.jsonl` separately
+counts generation attempts, including requests without a response.
+
 `frontier` defaults to Go (HY4 Flash Free, bounded LM). `--provider muse` selects
 Muse Ember 1.1 and symbfitrs (10 starts, 5 ms per neuron per start). Set `MUSE_API_KEY_FILE`,
 `MUSE_API_KEY` or `MUSE_DOTENV` for Muse. Both providers accept `--fitter adam`,
