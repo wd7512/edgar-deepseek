@@ -28,7 +28,7 @@ one-based source lines in order (`M` manual, `P` Pareto):
 `M8 M12 M61 M14 M60 M70 M56 M19 M55 M23 M75 M24 M76 M32 M79 P65 M36 M39 M47 M46`.
 
 Compare with upstream `neuron_model_2_jax` and `paper_models.ai_model`. Use
-`strict-holdout-v1`, 791 exploration cells in original order, partition seed 881,
+`strict-holdout-v1`, 791 exploration cells in the order returned by `discovery_partition`, partition seed 881,
 trial split seed 0, fit seed 0. Native training estimators for controls, declared
 initials in canonical order for proposals, nine jittered starts (scale 0.5)
 in addition to the native start. No pruning or parent warm start. Bounded LM
@@ -47,6 +47,39 @@ Historical scores remain separate; this is not the full candidate front.
 Track the [11 `symbfitrs` requests](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements)
 as a follow-up to D3-A. Record the tested package version, stopping rules and
 constraints before running a separate comparison on the same shortlist and controls.
+
+#### Reproducing D3-A
+
+The run at `5c7b04b` used the pinned recording and verified the two journal
+hashes against the tracked manifest. With the snapshot available, run from
+the repository root, using fresh output directories:
+
+```sh
+uv run python -m edgar_study.frontier.refit \
+  --dataset data/gratings_drifting_GT1_2019_04_12_1.npy \
+  --output results/discovery/d3-a-5c7b04b
+```
+
+Repeat the two controls and M46 in a separate process at the same revision:
+
+```sh
+uv run python - <<'PY'
+from pathlib import Path
+from edgar_study.frontier import refit as r
+
+snapshot = r.SNAPSHOT_DEFAULT
+selected = {"manual-46": r.shortlist(snapshot)["manual-46"]}
+dataset = Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
+up, cohort, digest, ids = r._load_exploration(dataset, Path.cwd())
+protocol = r._protocol(digest, ids, r._git_sha(Path.cwd()), snapshot)
+r.fit_all(r.compare._specs(up, selected), cohort,
+          Path("results/discovery/d3-a-repeat-5c7b04b"), protocol, selected)
+PY
+```
+
+Each `summary.json` includes ordered recording cell IDs, fitted parameters
+with column names and per-cell errors. Keep these files local. The two jobs
+ran concurrently, so their timings are unsuitable for comparing solver speed.
 
 ## 2. Data, cohorts and exposure
 
@@ -109,6 +142,28 @@ constraints before running a separate comparison on the same shortlist and contr
   eigenvalues truncates it.
 - **[Proposed]** Check periodicity, nonfinite or out-of-domain responses and unintended spikes between observations on a dense circular grid. Compare bandwidth, peak separation, asymmetry, opposite-direction response and vector selectivity against identically processed data. Record the response scale, baseline treatment and unreliable-cell exclusions. Inspect outliers rather than enforcing two equal-width lobes.
 - **[Proposed]** For DEC-P2, start with RMS log-eigenvalue differences on common positive ranks after trace normalisation. Freeze the rank mask rule and minimum coverage on synthetic controls first. Use matched sampling and noise for data and simulations; publish missing ranks and uncertainty, not just a single distance.
+
+### D4 diagnostic checks
+
+`frontier.shape.shape_diagnostics` measures absolute endpoint mismatch, the
+largest adjacent change including wraparound, and excursions beyond each
+cell's training-response band. At the first grid maximum, compare the
+response with the one half a turn away. For harmonic orders 1 and 2 use
+the Fourier magnitude after subtracting each curve's minimum, divided by
+its shifted sum. Flat curves have undefined harmonic ratios. These are
+descriptive checks, not biological exclusion thresholds (see DEC-G3 and R1).
+
+`frontier.spectra.compare_spectra` uses one finite positive rank mask across
+data and all models, renormalises each spectrum to unit sum on that mask,
+and reports RMS natural-log differences, coverage and reasons for omissions.
+The caller must specify a coverage minimum. No empirical threshold is set.
+
+**Synthetic check for DEC-P2:** On ranks 11–49, take `s = rank**-4.26`.
+Centre log rank to obtain `z`, then regress `z²` on an intercept and `z`
+to get residual `q`. Both `2*s` and `s*exp(0.5*q)` have fitted log-log slope
+−4.26. Their distances from `s` at full coverage are 0 and 0.134727,
+respectively. Thus a slope can miss curvature even with no missing ranks.
+This checks the metric, not whether any fitted population matches the data.
 
 ## 8. Independent recordings
 
