@@ -1,0 +1,1 @@
+Restore the verified pre-sweep Pareto front as `experiments/seeds/recovered-front.json`: twelve independent roots recovered from the deleted old `linear-100` run (`idea-26`, best verified held-out MSE 2.824621) and the removed `wide-a` session, re-fitted on the current exploration cohort before inclusion.

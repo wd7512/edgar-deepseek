@@ -1,0 +1,246 @@
+[
+  {
+    "node": "recovered-front-1",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 1 \u00b7 6p",
+    "text": "Recovered 6-parameter family from the pre-sweep frontier; MSE 2.851653.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + A1*exp(k1*cos(theta-mu)) + A2*exp(k2*cos(theta-mu-pi))",
+    "initial": {
+      "b": 0.306604,
+      "A2": 0.173342,
+      "A1": 0.065326,
+      "k2": 0.366444,
+      "k1": 1.074114,
+      "mu": 1.062159
+    }
+  },
+  {
+    "node": "recovered-front-2",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 2 \u00b7 6p",
+    "text": "Recovered 6-parameter family from the pre-sweep frontier; MSE 2.848339.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + A1*exp(k1*(cos(theta-mu)-1)) + A2*exp(k2*(-cos(theta-mu)-1))",
+    "initial": {
+      "b": 0.47992,
+      "A2": 3.176042,
+      "A1": 0.190055,
+      "k2": 2.419936,
+      "k1": 3.333221,
+      "mu": 2.331708
+    }
+  },
+  {
+    "node": "recovered-front-3",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 3 \u00b7 6p",
+    "text": "Recovered 6-parameter family from the pre-sweep frontier; MSE 2.839397.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+exp(c0+a*cos(theta)+d*sin(theta)+e*cos(2*theta)+f*sin(2*theta))",
+    "initial": {
+      "b": -5.792907,
+      "f": 1.391611,
+      "e": 5.912396,
+      "c0": -0.226716,
+      "d": -6.031731,
+      "a": -1.02747
+    }
+  },
+  {
+    "node": "recovered-front-4",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Offset double von Mises",
+    "text": "The family claims each neuron has a narrow primary tuning lobe plus a substantial secondary lobe displaced from the exact antipode, breaking strict pi-periodicity/opposite symmetry. The fitted baseline and gains are plausible, but k1~k2~28 implies implausibly sharp ~25 degree FWHM tuning, d~0.41 rad is a large asymmetry, and k1/k2 and m/d are partly degenerate, with held-out error barely better than baseline suggesting overfitting.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + a1*exp(k1*(cos(theta-m)-1)) + a2*exp(k2*(cos(theta-m-pi-d)-1))",
+    "initial": {
+      "b": 3.1428,
+      "a2": 0.947962,
+      "a1": 0.381972,
+      "k2": 2.604524,
+      "k1": 2.221004,
+      "d": 1.705996,
+      "m": 2.454757
+    }
+  },
+  {
+    "node": "recovered-front-5",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 5 \u00b7 7p",
+    "text": "Recovered 7-parameter family from the pre-sweep frontier; MSE 2.836759.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+exp(c0+a*cos(theta-mu)+e*cos(theta-mu)**2+g*cos(theta-mu)**3+h*sin(theta-mu))",
+    "initial": {
+      "b": 0.548522,
+      "h": 0.426286,
+      "g": 0.95143,
+      "c0": 0.249434,
+      "e": -64.247101,
+      "mu": 0.445849,
+      "a": 0.402431
+    }
+  },
+  {
+    "node": "recovered-front-6",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 6 \u00b7 7p",
+    "text": "Recovered 7-parameter family from the pre-sweep frontier; MSE 2.836065.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+exp(c0+a*cos(theta)+d*sin(theta)+e*cos(2*theta)+f*sin(2*theta)+g*(a*cos(theta)+d*sin(theta))**3)",
+    "initial": {
+      "b": 7.056825,
+      "g": 0.433872,
+      "f": 0.519839,
+      "e": -0.06014,
+      "c0": -0.086697,
+      "d": -1.077374,
+      "a": 0.198755
+    }
+  },
+  {
+    "node": "recovered-front-7",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 7 \u00b7 9p",
+    "text": "Recovered 9-parameter family from the pre-sweep frontier; MSE 2.835231.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + exp(c0 + c1*cos(theta-m-p1) + c2*cos(2*(theta-m-p2)) + c3*cos(3*(theta-m-p3)))",
+    "initial": {
+      "b": 0.646557,
+      "c3": 0.29929,
+      "c0": 0.514243,
+      "c2": 0.79054,
+      "c1": 0.47031,
+      "p3": 0.589909,
+      "p1": 0.388112,
+      "p2": 0.409313,
+      "m": 0.933591
+    }
+  },
+  {
+    "node": "recovered-front-8",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Skewed double von Mises",
+    "text": "This family claims the neuron has a dominant skewed von Mises tuning peak plus a weaker skewed secondary peak roughly opposite in direction, on a spontaneous baseline. The starting values are biologically plausible for a direction-selective cell, but skew, width, centre, amplitude and baseline parameters are partly degenerate and the negligible held-out gain over the symmetric double-Gaussian suggests overfitting rather than a real asymmetry.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + a1*exp(k1*(cos(theta-m1)-1)*(1+q1*sin(theta-m1))) + a2*exp(k2*(cos(theta-m2)-1)*(1+q2*sin(theta-m2)))",
+    "initial": {
+      "b": 0.74128,
+      "a2": 0.939905,
+      "a1": 1.651626,
+      "k2": 0.901363,
+      "k1": 1.265208,
+      "q2": 1.693579,
+      "q1": 0.751256,
+      "m2": 1.01866,
+      "m1": 1.074962
+    }
+  },
+  {
+    "node": "recovered-front-9",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Skewed double von Mises",
+    "text": "This family claims a neuron has two von Mises lobes roughly 180 degrees apart, each with independent amplitude, width, and skew. Most fitted values are plausible for sharp orientation tuning, but k1~37 and k2~33 imply very narrow ~10 degree tuning, d~0.20 rad is a modest offset, and t1~-1.38 is implausibly large and likely degenerate with m, consistent with barely improved held-out error over the double-Gaussian baseline.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + a1*(1+t1*sin(theta-m))*exp(k1*(cos(theta-m)-1)) + a2*(1+t2*sin(theta-m-pi-d))*exp(k2*(cos(theta-m-pi-d)-1))",
+    "initial": {
+      "b": 0.336875,
+      "a2": 0.422475,
+      "a1": 1.700597,
+      "k2": 0.815376,
+      "k1": 0.308982,
+      "t2": 1.642525,
+      "t1": 1.395527,
+      "d": 0.635882,
+      "m": 0.764363
+    }
+  },
+  {
+    "node": "recovered-front-10",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 10 \u00b7 11p",
+    "text": "Recovered 11-parameter family from the pre-sweep frontier; MSE 2.827797.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+A*exp((k*(1+s*sin(theta-mu)))*(cos(theta-mu)-1))+Ao*exp((ko*(1+s*sin(theta-mu-do)))*(cos(theta-mu-do)-1))+A2*exp((k3*(1+s*sin(theta-mu-dm)))*(cos(theta-mu-dm)-1))",
+    "initial": {
+      "A2": 0.392639,
+      "b": 0.450862,
+      "Ao": 1.524054,
+      "A": 0.036507,
+      "k3": 0.969832,
+      "ko": 1.60632,
+      "k": 2.491147,
+      "s": 0.323785,
+      "dm": 1.577161,
+      "do": 1.13531,
+      "mu": 2.647137
+    }
+  },
+  {
+    "node": "recovered-front-11",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 11 \u00b7 11p",
+    "text": "Recovered 11-parameter family from the pre-sweep frontier; MSE 2.827552.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b+A*exp((k*(1+s*tanh(2*sin(theta-mu))))*(cos(theta-mu)-1))+Ao*exp((ko*(1+s*tanh(2*sin(theta-mu-do))))*(cos(theta-mu-do)-1))+A2*exp((k3*(1+s*tanh(2*sin(theta-mu-dm))))*(cos(theta-mu-dm)-1))",
+    "initial": {
+      "A2": 0.551671,
+      "b": 0.371395,
+      "Ao": 1.891143,
+      "A": 1.037354,
+      "k3": 0.662584,
+      "ko": 0.99139,
+      "k": 0.811123,
+      "s": 0.477497,
+      "dm": 0.664985,
+      "do": 0.059535,
+      "mu": 2.206629
+    }
+  },
+  {
+    "node": "recovered-front-12",
+    "branch": "recovered",
+    "mechanism": "recovered",
+    "label": "Recovered front 12 \u00b7 12p",
+    "text": "Recovered 12-parameter family from the pre-sweep frontier; MSE 2.824621.",
+    "routes": [],
+    "lane": "root",
+    "equation": "b + A1*exp(k1*(cos(theta-mu1)-1)*(1+s1*tanh(sin(theta-mu1))) + h1*sin(2*(theta-mu1)) + t1*sin(3*(theta-mu1))) + A2*exp(k2*(cos(theta-mu2)-1) + h2*sin(2*(theta-mu2)) + t2*sin(3*(theta-mu2)))",
+    "initial": {
+      "b": 0.499834,
+      "A2": 0.422198,
+      "A1": 1.710806,
+      "t2": 0.474486,
+      "t1": 0.033844,
+      "k2": 1.094807,
+      "h2": 1.298113,
+      "h1": 0.126976,
+      "k1": 0.918297,
+      "mu2": 1.087579,
+      "s1": 0.246212,
+      "mu1": 0.151862
+    }
+  }
+]
