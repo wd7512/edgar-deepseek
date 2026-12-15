@@ -1,5 +1,6 @@
 """Serve a local, read-only replay of a frontier wave."""
 
+import ast
 import gzip
 import json
 import os
@@ -791,6 +792,29 @@ def _equation(candidate):
     return None
 
 
+def _parameter_set(equation, initial=None):
+    """Free-parameter names in first-use order, as `{a, b, c}`; empty when unknown."""
+    names = []
+    try:
+        tree = ast.parse(equation, mode="eval") if isinstance(equation, str) else None
+    except (SyntaxError, ValueError):
+        tree = None
+    if tree is not None:
+        stack: list[ast.AST] = [tree]
+        while stack:
+            node = stack.pop()
+            if (
+                isinstance(node, ast.Name)
+                and node.id not in {"theta", "pi", "sin", "cos", "exp", "tanh", "abs", "sqrt", "wrap"}
+                and node.id not in names
+            ):
+                names.append(node.id)
+            stack.extend(reversed(list(ast.iter_child_nodes(node))))
+    if not names and initial:
+        names = list(initial)
+    return "{" + ", ".join(names) + "}" if names else ""
+
+
 def _mode(event):
     legacy = {"root": "independent_root", "detour": "anomaly_detour"}
     fallback = "combination" if event.get("parents") else legacy.get(event.get("lane"), "single_idea")
@@ -854,7 +878,8 @@ def curve(wave, fit):
     y = np.asarray(equation.model(np.linspace(0, 2 * np.pi, 121), *params))
     if not np.isfinite(y).all():
         raise ValueError("Nonfinite curve.")
-    return {"label": f"{name} · {label}", "y": y.tolist()}
+    parameter_set = _parameter_set(proposal.get("equation"), equation.initial)
+    return {"label": f"{name} · {label}" + (f" · {parameter_set}" if parameter_set else ""), "y": y.tolist()}
 
 
 def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links=""):
@@ -863,7 +888,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
         [
             '<details class="probe" data-equation-id="seed" data-score="0">'
             f"<summary>Starting equation · {_score_label(baseline_metrics)}</summary>"
-            f"<code>{escape(seed)}</code>{_metrics_detail(baseline_metrics)}</details>"
+            f"<code>{escape(seed)}</code> {_parameter_set(seed)}{_metrics_detail(baseline_metrics)}</details>"
         ]
         if seed
         else []
@@ -881,7 +906,14 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
             if candidate.get("status") == "invalid":
                 proposal = candidate.get("proposal")
                 rejected = proposal.get("equation") if isinstance(proposal, dict) else None
-                source = f"<code>{escape(rejected)}</code>" if isinstance(rejected, str) else ""
+                source = (
+                    f"<code>{escape(rejected)}</code> "
+                    + _parameter_set(
+                        rejected, proposal.get("initial") if isinstance(proposal, dict) else None
+                    )
+                    if isinstance(rejected, str)
+                    else ""
+                )
                 reason = escape(candidate.get("reason_code") or "invalid")
                 error = escape(candidate.get("error") or "Invalid proposal.")
                 equations.append(
@@ -899,9 +931,11 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
             attr = f' data-score="{float(value)}"' if value is not None else ""
             if rank:
                 label = f'<strong class="key">{rank} · MSE {candidate["metrics"]["mse"]:.4f}</strong>'
+            proposal = candidate.get("proposal")
+            initial = proposal.get("initial") if isinstance(proposal, dict) else None
             equations.append(
                 f'<details data-equation-id="{batch}-{i}" data-rank="{rank or ""}"{attr}><summary>{label} · {score}</summary>'
-                f"<code>{escape(equation)}</code>{_metrics_detail(candidate.get('metrics'))}"
+                f"<code>{escape(equation)}</code> {_parameter_set(equation, initial)}{_metrics_detail(candidate.get('metrics'))}"
                 + (f"<p>{escape(error)}</p>" if error else "")
                 + "</details>"
             )
@@ -916,7 +950,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
     ):
         cards.append(
             f"<p>Reference equation · {_score_label(reference.get('exploration'))}<br>"
-            f"<code>{escape(reference['equation'])}</code></p>"
+            f"<code>{escape(reference['equation'])}</code> {_parameter_set(reference['equation'], reference.get('initial'))}</p>"
         )
     history = "".join(cards) or "<p>No probes yet.</p>"
     return (
@@ -1039,11 +1073,14 @@ def _pareto_figure(wave, charts=None, theme="dark"):
         "references": references,
         "colors": colors,
         "traces": traces,
+        "parameter_sets": {
+            row["equation"]: _parameter_set(row["equation"], row.get("initial")) for row in front
+        },
     }
 
 
 CHART_SCRIPT = """
-const {traces, grid, range, references, colors} = JSON.parse(document.querySelector('#data').textContent);
+const {traces, grid, range, references, colors, parameter_sets} = JSON.parse(document.querySelector('#data').textContent);
 const svg = document.querySelector('#pareto');
 const rows = Array.from(document.querySelectorAll('.fit'));
 const dots = new Map(), hidden = new Set();
@@ -1066,7 +1103,11 @@ function update() {
     if (selected === 'EDGAR paper model') {
       typeset(formula,paper);
       formula.append('d₁ = wrap(θ − m), d₂ = wrap(θ − m − π − δ). Each width sᵢ uses its left value for dᵢ < 0 and its right value otherwise.');
-    } else typeset(formula,item?.equation || selected);
+    } else {
+      typeset(formula,item?.equation || selected);
+      const set = item?.parameter_set || parameter_sets?.[item?.equation || selected];
+      if (set) formula.append(' ',set);
+    }
     const score = item?.label || dots.get(selected)?.getAttribute('aria-label');
     if (score) formula.prepend(score);
     if (!item?.curves) formula.append(' · No saved neuron curves');
@@ -1255,6 +1296,7 @@ def _matched_grid(figure, charts):
                 "name": f"P{i}",
                 "label": f"P{i} · MSE {mse:.4f} · Complexity {complexity_value:.3f}",
                 "equation": equation,
+                "parameter_set": _parameter_set(equation),
                 "expanded_only": curve.get("expanded_only", False),
                 "curves": curve.get("curves"),
                 "refit_mse": curve.get("mse"),
@@ -1263,7 +1305,14 @@ def _matched_grid(figure, charts):
     for row in charts["rows"]:
         name = row["name"]
         if name in references:
-            rows.append(row | {"label": f"{name} · MSE {references[name]:.4f}", "refit_mse": row.get("mse")})
+            rows.append(
+                row
+                | {
+                    "label": f"{name} · MSE {references[name]:.4f}",
+                    "refit_mse": row.get("mse"),
+                    "parameter_set": _parameter_set(row.get("equation")),
+                }
+            )
     return charts | {"rows": rows}
 
 
@@ -1558,9 +1607,11 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
             ]
             if fits:
                 fit = min(fits, key=lambda c: c["metrics"]["score"])
+                fit_proposal = fit.get("proposal")
+                fit_initial = fit_proposal.get("initial") if isinstance(fit_proposal, dict) else None
                 content += (
                     f'<div class="batch-fit">Batch best · {_metrics_line(fit["metrics"])}'
-                    f"<code>{escape(_equation(fit))}</code></div>"
+                    f"<code>{escape(_equation(fit))}</code> {_parameter_set(_equation(fit), fit_initial)}</div>"
                 )
         if not large:
             content += "<small>Click a node for probes and equations · Drag to move · AND requires every parent fit</small>"

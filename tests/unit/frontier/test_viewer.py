@@ -408,6 +408,52 @@ def test_run_pages_link_back_to_the_all_runs_homepage():
     assert back in render_pareto_all([_chart_wave()], _chart_grid())
 
 
+def test_rendered_equations_show_their_free_parameter_sets():
+    from edgar_study.frontier.seed import baseline_node
+
+    wave = _chart_wave() | {
+        "graph": [
+            baseline_node(),
+            {
+                "node": "idea-1",
+                "label": "Idea",
+                "text": "Text.",
+                "routes": [],
+                "lane": "frontier",
+                "introduced_at": 1,
+            },
+        ]
+    }
+    page = render(wave)
+    assert "{b, a1, m, s, a2}" in page
+    assert "{b, a, m, s}" in page
+    assert "{b, a}" in page
+    seeded = wave | {
+        "config": {
+            "seed_ideas": [{"node": "idea-1", "equation": "b + a*sin(theta)", "initial": {"b": 1, "a": 1}}]
+        },
+        "seed_metrics": {"idea-1": {"score": 28.0, "mse": 2.8, "parameters": 2}},
+    }
+    assert "b + a*sin(theta)" in render(seeded)
+
+
+def test_charts_payload_carries_free_parameter_sets():
+    from edgar_study.frontier.viewer import _matched_grid, _pareto_figure, render_charts
+
+    figure = _pareto_figure(_chart_wave())
+    assert figure["parameter_sets"]["b + a*cos(theta)"] == "{b, a}"
+    grid = _matched_grid(figure, _chart_grid())
+    assert any(row.get("parameter_set") == "{b, a}" for row in grid["rows"])
+    assert any(row.get("parameter_set") == "{b, a, m, s}" for row in grid["rows"])
+    assert "parameter_sets" in render_charts(_chart_wave(), _chart_grid())
+
+
+def test_curve_label_names_the_free_parameter_set():
+    from edgar_study.frontier.viewer import curve
+
+    assert curve(_chart_wave(), "1-2")["label"] == "Batch 1 · #2 · Initial parameters · illustrative · {b, a}"
+
+
 def _chart_wave():
     return {
         "baseline_exploration": {"mse": 2.86, "score": 28.65, "parameters": 5},
