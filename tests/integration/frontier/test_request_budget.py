@@ -1,3 +1,5 @@
+"""Offline frontier CLI, conversation and request-budget integration checks."""
+
 import asyncio
 import json
 import sys
