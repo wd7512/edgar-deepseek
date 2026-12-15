@@ -46,19 +46,23 @@ def probes(wave, step=None):
 
 
 def fitted_rows(wave, step=None):
-    """Distinct fitted equations, in discovery order, with zero reserved for refitted seeds."""
-    seen = set()
+    """Best fit per equation in discovery order, with zero reserved for refitted seeds."""
+    rows, best = {}, {}
     for batch, event in probes(wave, step):
+        if event.get("control"):
+            continue
         for i, candidate in enumerate(event.get("candidates", []), event.get("seed_index", 1)):
             if candidate.get("status") != "fitted":
                 continue
             proposal = candidate.get("proposal") or {}
             metrics = candidate.get("metrics") or {}
             text, initial = proposal.get("equation"), proposal.get("initial") or {}
-            if not text or text in seen or metrics.get("mse") is None:
+            if not text or metrics.get("mse") is None:
                 continue
-            seen.add(text)
-            yield {
+            if text in best and best[text] <= float(metrics["mse"]):
+                continue
+            best[text] = float(metrics["mse"])
+            rows[text] = {
                 "equation": text,
                 "initial": initial,
                 "mse": float(metrics["mse"]),
@@ -67,6 +71,7 @@ def fitted_rows(wave, step=None):
                 "node": event.get("node"),
                 "probe": (batch, i),
             }
+    yield from rows.values()
 
 
 def pareto_front(rows):

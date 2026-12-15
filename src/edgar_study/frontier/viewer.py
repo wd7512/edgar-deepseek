@@ -1519,8 +1519,9 @@ def render_index(entries, *, theme="dark"):
             f" · {len(front)} Pareto equations"
             + (f" · Best MSE {best:.4f}" if best is not None else " · No fitted equations yet")
         )
+        label = wave.get("run_label", entry["label"])
         items.append(
-            f'<li><a href="/{escape(entry["slug"], quote=True)}/">{escape(entry["label"])}</a> <small>{stats}</small></li>'
+            f'<li><a href="/{escape(entry["slug"], quote=True)}/">{escape(label)}</a> <small>{stats}</small></li>'
         )
     other = "light" if theme == "dark" else "dark"
     toggle_label = "Light mode" if theme == "dark" else "Dark mode"
@@ -1668,7 +1669,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
     main = (
         f'<main data-live="{str(live).lower()}" data-snapshot="{escape(snapshot)}" data-layout="{escape(layout)}"'
         f' data-base="{escape(base, quote=True)}">'
-        f"<h1>Knowledge frontier</h1>{_nav('frontier', theme, None if live else index, base)}"
+        f"<h1>{escape(wave.get('run_label', 'Knowledge frontier'))}</h1>{_nav('frontier', theme, None if live else index, base)}"
         f"{note}{bar}</div>{content}</main>"
     )
     if fragment:

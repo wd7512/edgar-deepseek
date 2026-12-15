@@ -35,7 +35,8 @@ def collect(runs):
     rows = {}
     for run in runs:
         for row in fitted_rows(json.loads((run / "wave.json").read_text())):
-            rows.setdefault(row["equation"], row)
+            if row["equation"] not in rows or row["mse"] < rows[row["equation"]]["mse"]:
+                rows[row["equation"]] = row
     return list(rows.values())
 
 

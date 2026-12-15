@@ -335,6 +335,16 @@ def main():
     audit.add_argument("--seeds", type=Path, help="Export Pareto roots to a new JSON seed file.")
     audit.set_defaults(func=lambda args: _load("frontier.audit", "run")(args))
 
+    manual = commands.add_parser(
+        "frontier-manual", parents=[upstream], help="Save one manual fit or rebuild the manual run."
+    )
+    manual.add_argument("--journal", type=Path, default=Path("experiments/manual-trials.jsonl"))
+    manual.add_argument("--output", type=Path, default=Path("results/runs/manual"))
+    manual.add_argument("--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy"))
+    manual.add_argument("--equation")
+    manual.add_argument("--initial", type=json.loads, help="JSON object of initial parameter values.")
+    manual.set_defaults(func=lambda args: _load("frontier.manual", "run")(args))
+
     viewer = commands.add_parser("frontier-view", help="Serve a live frontier graph and batch replay.")
     viewer_source = viewer.add_mutually_exclusive_group(required=True)
     viewer_source.add_argument("--run", type=Path, help="Run directory or wave.json.")
