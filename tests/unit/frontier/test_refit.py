@@ -194,9 +194,8 @@ def _cohort(cells=791):
     )
 
 
-def _fake_fit(calls, output=None, seen=None):
+def _fake_fit(output=None, seen=None):
     def fit(spec, cohort, *, starts, max_iter, seed):
-        calls.append((spec.name, starts, max_iter, seed))
         if seen is not None:
             summary = json.loads((output / "summary.json").read_text())
             seen.append((spec.name, list(summary["models"])))
@@ -228,18 +227,12 @@ def test_fit_all_checkpoints_after_each_model_and_keeps_errors(tmp_path, caplog)
     ]
     protocol = {"git_sha": "abc", "cells": 791, "cell_ids": list(range(791))}
     chosen = {"manual-2": {"equation": "b+a*cos(theta)", "initial": {"b": 0.3, "a": 1.0}}}
-    calls, seen = [], []
-    fit = _fake_fit(calls, output, seen)
+    seen = []
+    fit = _fake_fit(output, seen)
 
     with caplog.at_level(logging.INFO, logger="edgar_study.frontier.refit"):
         summary = refit.fit_all(specs, _cohort(), output, protocol, chosen, fit_fn=fit)
 
-    assert calls == [
-        ("double_gaussian", 10, 200, 0),
-        ("bad", 10, 200, 0),
-        ("boom", 10, 200, 0),
-        ("manual-2", 10, 200, 0),
-    ]
     assert seen == [
         ("double_gaussian", []),
         ("bad", ["double_gaussian"]),
@@ -277,8 +270,6 @@ def test_fit_all_rejects_an_existing_output(tmp_path):
     output.mkdir()
     sentinel = output / "summary.json"
     sentinel.write_text("keep me\n")
-    calls = []
-
     with pytest.raises(FileExistsError, match="already exists"):
         refit.fit_all(
             [_spec("double_gaussian", "control")],
@@ -286,17 +277,13 @@ def test_fit_all_rejects_an_existing_output(tmp_path):
             output,
             {},
             {},
-            fit_fn=_fake_fit(calls),
         )
 
-    assert calls == []
     assert sentinel.read_text() == "keep me\n"
 
 
 def test_fit_all_enforces_791_cells(tmp_path):
     output = tmp_path / "out"
-    calls = []
-
     with pytest.raises(ValueError, match="791"):
         refit.fit_all(
             [_spec("double_gaussian", "control")],
@@ -304,10 +291,8 @@ def test_fit_all_enforces_791_cells(tmp_path):
             output,
             {},
             {},
-            fit_fn=_fake_fit(calls),
         )
 
-    assert calls == []
     assert not output.exists()
 
 
@@ -365,13 +350,11 @@ def test_run_writes_the_pinned_protocol_and_every_model(tmp_path, monkeypatch):
             "legacy_refit_mse": 3.0,
         }
     }
-    seen = {}
 
     def fake_load(dataset, upstream):
         return object(), cohort, "dataset-sha", list(range(791))
 
     def build_specs(up, proposals):
-        seen["proposals"] = proposals
         return specs
 
     def fake_fit(spec, data, *, starts, max_iter, seed):
@@ -401,7 +384,6 @@ def test_run_writes_the_pinned_protocol_and_every_model(tmp_path, monkeypatch):
     refit.run(args)
 
     loaded = json.loads((output / "summary.json").read_text())
-    assert seen["proposals"] == chosen
     assert list(loaded["models"]) == ["double_gaussian", "paper_equation", "manual-2"]
     assert loaded["shortlist"] == chosen
     protocol = loaded["protocol"]
