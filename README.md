@@ -34,6 +34,11 @@ uv run edgar rescore --run results/runs/<run-id> --dataset $DATA
 
 The [discovery infrastructure plan](docs/discovery/README.md) tracks the refactor, scientific protocol, viewer design and decision log.
 
+Use `--exploration-only` for exploratory runs. The runner saves the shortlist and stops at
+`exploration_complete` before evaluating confirmation cells. Resume preserves this choice.
+Without it, completed searches normally proceed to confirmation. `--finalize` is incompatible
+with exploration-only mode. Muse generation requires explicit zero pricing in the provider catalog.
+
 `frontier` defaults to Go (HY4 Flash Free, bounded LM). `--provider muse` selects
 Muse Ember 1.1 and symbfitrs (10 starts, 5 ms per neuron per start). Set `MUSE_API_KEY_FILE`,
 `MUSE_API_KEY` or `MUSE_DOTENV` for Muse. Both providers accept `--fitter adam`,

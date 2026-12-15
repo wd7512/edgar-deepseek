@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import collections.abc
 import contextlib
 import contextvars
 import json
@@ -65,6 +66,48 @@ def fetch_models(key, provider="go"):
 def is_free(entry):
     price = entry["cost"]["text"]
     return price["input"]["price"] == 0 and price["output"]["price"] == 0
+
+
+def _is_zero_rate(node):
+    return not isinstance(node, bool) and isinstance(node, (int, float)) and node == 0
+
+
+def _zero_priced_node(node):
+    if isinstance(node, collections.abc.Mapping):
+        if "price" in node and not _is_zero_rate(node["price"]):
+            return False
+        return bool(node) and all(_zero_priced_node(value) for value in node.values())
+    if isinstance(node, (list, tuple)):
+        return bool(node) and all(_zero_priced_node(value) for value in node)
+    return _is_zero_rate(node)
+
+
+def is_zero_priced(entry):
+    """True only when every listed charge in a models entry is explicitly zero.
+
+    Accepted schema: ``entry["cost"]["text"]["input"]`` and ``["output"]`` are mappings
+    carrying an explicit numeric zero ``price``, and every other charge listed under
+    ``entry["cost"]`` (any modality, charge kind or tier list under it) is a non-empty
+    mapping/list structure whose leaves are all numeric zero. Missing, positive,
+    negative, non-finite, boolean, string or otherwise malformed rates fail closed.
+    """
+    if not isinstance(entry, collections.abc.Mapping):
+        return False
+    cost = entry.get("cost")
+    if not isinstance(cost, collections.abc.Mapping) or not cost:
+        return False
+    text = cost.get("text")
+    if not isinstance(text, collections.abc.Mapping) or not text:
+        return False
+    if not all(
+        isinstance(text.get(kind), collections.abc.Mapping) and _is_zero_rate(text[kind].get("price"))
+        for kind in ("input", "output")
+    ):
+        return False
+    try:
+        return _zero_priced_node(cost)
+    except RecursionError:
+        return False
 
 
 def list_cost(usage):

@@ -835,3 +835,210 @@ def test_with_a_temperature_a_better_revisit_becomes_the_ideas_reference(tmp_pat
     assert [e["kind"] for e in result["episodes"]] == ["new", "revisit"]
     assert result["shortlist"]["idea-1"]["equation"] == reference
     assert result["config"].get("temperature") == temperature
+
+
+def test_exploration_only_finishes_exploration_without_any_downstream_evaluation(tmp_path):
+    x, y = cohort()
+    result = asyncio.run(
+        execute(
+            import_upstream(ROOT),
+            Scripted(tmp_path),
+            (x, y),
+            (x, y + 1000.0),
+            tmp_path,
+            batches=2,
+            k=2,
+            max_iter=0,
+            new_probability=1,
+            exploration_only=True,
+        )
+    )
+    assert result["status"] == "exploration_complete"
+    assert result["exploration_only"] is True
+    assert result["config"]["exploration_only"] is True
+    assert len(result["episodes"]) == 2
+    assert result["shortlist"]
+    fitted = {
+        event["node"]: record["metrics"]
+        for event in result["episodes"]
+        for record in event["candidates"]
+        if record.get("status") == "fitted"
+    }
+    assert {node: fit["exploration"] for node, fit in result["shortlist"].items()} == fitted
+    assert result["confirmation"] == []
+    for key in ("confirmation_baseline", "confirmation_rule", "claims", "selection", "locked"):
+        assert key not in result
+    assert json.loads((tmp_path / "wave.json").read_text()) == result
+
+
+def test_exploration_only_with_no_fitted_equations_still_stops_before_confirmation(tmp_path):
+    x, y = cohort()
+
+    class Nothing:
+        async def submit(self, batch, prompt):
+            return json.dumps({"idea": {"title": "Nothing", "change": "Nothing."}, "equations": []})
+
+        async def retry(self, batch, prompt, history):
+            return "[]"
+
+    result = asyncio.run(
+        execute(
+            import_upstream(ROOT),
+            Nothing(),
+            (x, y),
+            (x, y + 1000.0),
+            tmp_path,
+            batches=1,
+            k=1,
+            max_iter=0,
+            exploration_only=True,
+        )
+    )
+    assert result["status"] == "exploration_complete"
+    assert result["shortlist"] == {}
+    assert result["confirmation"] == []
+    assert "confirmation_baseline" not in result
+
+
+def test_exploration_only_rejects_a_finalize_stage_before_writing_anything(tmp_path):
+    x, y = cohort()
+    with pytest.raises(ValueError, match="exploration-only"):
+        asyncio.run(
+            execute(
+                import_upstream(ROOT),
+                Scripted(tmp_path),
+                (x, y),
+                (x, y),
+                tmp_path,
+                batches=1,
+                k=1,
+                max_iter=0,
+                final=((x, y), (x, y)),
+                exploration_only=True,
+            )
+        )
+    assert not (tmp_path / "wave.json").exists()
+
+
+def test_an_interrupted_exploration_only_run_resumes_without_confirmation(tmp_path):
+    with pytest.raises(InterruptedError):
+        explore(tmp_path, batches=3, interrupt_at=3, exploration_only=True)
+    paused = json.loads((tmp_path / "wave.json").read_text())
+    assert paused["status"] == "exploring"
+    assert paused["config"]["exploration_only"] is True
+    assert len(paused["episodes"]) == 2
+    with pytest.raises(ValueError, match="configuration"):
+        explore(tmp_path, batches=3, resume=True, exploration_only=False)
+    result, _ = explore(tmp_path, batches=3, resume=True, exploration_only=True)
+    assert result["status"] == "exploration_complete"
+    assert result["exploration_only"] is True
+    assert len(result["episodes"]) == 3
+    assert result["confirmation"] == []
+    assert "confirmation_baseline" not in result and "claims" not in result
+    assert "selection" not in result and "locked" not in result
+    again, proposer = explore(tmp_path, batches=3, resume=True, exploration_only=True)
+    assert again == result
+    assert proposer.prompts == []
+
+
+def test_a_legacy_checkpoint_without_exploration_only_resumes_with_the_default_mode(tmp_path):
+    with pytest.raises(InterruptedError):
+        explore(tmp_path, batches=2, interrupt_at=2)
+    paused = json.loads((tmp_path / "wave.json").read_text())
+    assert len(paused["episodes"]) == 1
+    paused.pop("exploration_only", None)
+    paused["config"].pop("exploration_only", None)
+    (tmp_path / "wave.json").write_text(json.dumps(paused))
+    with pytest.raises(ValueError, match="configuration"):
+        explore(tmp_path, batches=2, resume=True, exploration_only=True)
+    result, _ = explore(tmp_path, batches=2, resume=True)
+    assert result["status"] == "complete"
+    assert result["config"]["exploration_only"] is False
+    assert result["confirmation"]
+
+
+def test_exploration_only_settings_default_persist_and_resume_safely():
+    from edgar_study.frontier.runner import settings
+
+    assert settings(SimpleNamespace())["exploration_only"] is False
+    options = settings(SimpleNamespace(exploration_only=True))
+    assert options["exploration_only"] is True
+    assert settings(SimpleNamespace(), options) == options
+    with pytest.raises(SystemExit, match="same"):
+        settings(SimpleNamespace(exploration_only=False), options)
+    with pytest.raises(SystemExit, match="finalize"):
+        settings(SimpleNamespace(exploration_only=True, finalize=True))
+    with pytest.raises(SystemExit, match="finalize"):
+        settings(SimpleNamespace(finalize=True), options)
+    legacy = {key: value for key, value in settings(SimpleNamespace()).items() if key != "exploration_only"}
+    assert settings(SimpleNamespace(), legacy)["exploration_only"] is False
+
+
+@pytest.mark.parametrize(
+    "entry,accepted",
+    [
+        ({"id": "muse-ember-1.1"}, False),
+        ({"cost": {"text": {"input": {"price": 0}, "output": {"price": 0.01}}}}, False),
+        (
+            {
+                "cost": {
+                    "text": {
+                        "input": {"price": 0},
+                        "output": {"price": 0},
+                        "cache_read": {"price": 0.01},
+                    }
+                }
+            },
+            False,
+        ),
+        ({"cost": {"text": {"input": {"price": 0}, "output": {"price": 0}}}}, True),
+    ],
+)
+def test_muse_run_requires_verified_zero_pricing(entry, accepted, tmp_path, monkeypatch):
+    from edgar_study.frontier import runner as frontier_runner
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def close(self):
+            pass
+
+    async def fake_execute(*args, **kwargs):
+        return {"status": "complete"}
+
+    monkeypatch.setattr(frontier_runner, "fetch_models", lambda key, provider="go": {"muse-ember-1.1": entry})
+    monkeypatch.setattr(frontier_runner, "load_key", lambda provider="go": "test-key")
+    monkeypatch.setattr(
+        frontier_runner,
+        "import_upstream",
+        lambda path: {"utils": SimpleNamespace(extract_stimulus_related_response=None)},
+    )
+    monkeypatch.setattr(frontier_runner, "load_dataset", lambda path, extractor: (None, None, "synthetic"))
+    monkeypatch.setattr(
+        frontier_runner,
+        "prepare",
+        lambda response, angles, cohort_name: (
+            np.zeros((3, 1)),
+            np.zeros((3, 1)),
+            {},
+            {"eligible_cell_ids": np.array([10, 11, 12])},
+        ),
+    )
+    monkeypatch.setattr(frontier_runner, "discovery_partition", lambda groups: (np.array([0]), np.array([1])))
+    monkeypatch.setattr(frontier_runner, "ChatClient", FakeClient)
+    monkeypatch.setattr(frontier_runner, "execute", fake_execute)
+    args = SimpleNamespace(
+        output=str(tmp_path / "run"),
+        resume=False,
+        upstream=Path("upstream"),
+        dataset=Path("data.npy"),
+        provider="muse",
+    )
+    if accepted:
+        run(args)
+        assert json.loads((tmp_path / "run" / "manifest.json").read_text())["model"] == "muse-ember-1.1"
+    else:
+        with pytest.raises(SystemExit, match="zero-priced"):
+            run(args)
+        assert not (tmp_path / "run" / "manifest.json").exists()

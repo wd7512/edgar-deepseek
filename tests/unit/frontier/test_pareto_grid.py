@@ -108,6 +108,7 @@ def test_neuron_features_measures_selectivity_width_and_baseline_error():
     y = np.full_like(x, 2.0)
     y[1] = 0.0
     y[1, 0] = 2.0
+
     def model(theta, b):
         return np.full(np.shape(theta), b)
 

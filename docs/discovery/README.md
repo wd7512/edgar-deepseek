@@ -20,8 +20,9 @@ Move a row to done only with a commit or artifact and an acceptance result. Incl
 | ID | State | Deliverable | Evidence needed to close |
 | --- | --- | --- | --- |
 | D0 | In review | Baseline and living plans | Links verified against the branch; decisions separated from proposals |
-| Q1 | Next | Restore the baseline quality checks | `uv run check` exits 1 at baseline: `tests/unit/frontier/test_pareto_grid.py` exercises `scripts/pareto_grid.py` without a mirrored package module. Extract the tested logic, retain the script entry point and rerun the checks. |
-| D1 | Next | Exposure inventory, zero-cost Muse check and exploration-only stop | Offline tests reject unknown/paid prices and prove a probe cannot advance to confirmation, including on resume |
+| Q1 | Done | Restore the baseline quality checks | `fbb505f` moved grid generation into the tested package and retained the CLI. Eight grid tests passed and `uv run check` changed from exit 1 to 0. |
+| D1 | In review | Exposure inventory, zero-cost Muse check and exploration-only stop | Offline tests reject unknown/paid prices and prove a probe cannot advance to confirmation, including on resume |
+| D1a | Next | Enforce the one-request smoke budget across retries and repairs | Mock failed requests, resume and repair attempts; then follow [§9](PROTOCOL.md#9-short-free-only-muse-api-smoke-proposed-not-run-under-this-audit) only if free pricing can be verified |
 | D2 | Planned | Versioned run, candidate and evaluation identities | Replay tracked examples; flag missing provenance; keep independent attempts distinct |
 | D3 | Planned | Reproducible benchmark refits | Both references and shortlisted candidates evaluated under one declared protocol; publish paired differences and fit failures |
 | D4 | Planned | Complexity, shape and population diagnostics | Synthetic controls recover known behaviour; report sensitivity, missing results and uncertainty |

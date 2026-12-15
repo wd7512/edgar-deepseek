@@ -269,7 +269,13 @@ def main():
         action="store_true",
         help="Keep each idea's best fit by 10 × held-out MSE + 0.01 × complexity instead of penalizing only parameter count.",
     )
-    frontier.add_argument("--finalize", action="store_true", help="Use selection and locked-test cells once.")
+    mode = frontier.add_mutually_exclusive_group()
+    mode.add_argument("--finalize", action="store_true", help="Use selection and locked-test cells once.")
+    mode.add_argument(
+        "--exploration-only",
+        action="store_true",
+        help="Stop after exploration; never confirm or use selection/locked cells.",
+    )
     frontier.set_defaults(func=lambda args: _load("frontier.runner", "run")(args))
 
     fitbench = commands.add_parser(

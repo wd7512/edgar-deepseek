@@ -41,7 +41,7 @@ from edgar_study.frontier.seed import (
     linear_seed,
 )
 from edgar_study.frontier.warm import Parent, declared_probes, warm_start
-from edgar_study.go_client import ChatClient, Ledger, fetch_models, is_free, load_key
+from edgar_study.go_client import ChatClient, Ledger, fetch_models, is_free, is_zero_priced, load_key
 from edgar_study.upstream import MSE_SCALE, PENALTY, import_upstream
 
 MODEL = "hy4-flash-free"
@@ -77,6 +77,7 @@ class Search:
     fitter: str = "lm-bounded"
     fit_budget_ms: float = 5.0
     spawn: str = "double-gaussian"
+    exploration_only: bool = False
 
     def __post_init__(self):
         if min(self.batches, self.k, self.waves, self.starts) < 1 or min(self.seed, self.patience) < 0:
@@ -123,8 +124,13 @@ async def execute(
     With a `temperature` (in score units) or a `rank_bias`, the scheduler weights every choice of a node by
     exploration score (the temperature by score gap, the rank bias by rank alone) and each idea's reference
     becomes its best-scoring equation. The model never sees a score.
+
+    With `exploration_only`, exploration still runs and a shortlist is recorded, but the run stops
+    there with status `exploration_complete`: no confirmation, selection or locked-test evaluation.
     """
     search = Search(**options)
+    if search.exploration_only and final is not None:
+        raise ValueError("--exploration-only cannot be combined with --finalize.")
     k, patience = search.k, search.patience
     if search.spawn == "linear" and (ideas is not None or seed_ideas):
         raise ValueError(
@@ -222,11 +228,13 @@ async def execute(
             previous = {**asdict(Search(seed=saved["seed"])), **previous}
         if "spawn" not in previous:
             previous["spawn"] = "double-gaussian"
+        if "exploration_only" not in previous:
+            previous["exploration_only"] = False
         if previous != config:
             raise ValueError("Run checkpoint does not match this frontier configuration.")
         if not discovery and saved["idea_catalog"] != json.loads(json.dumps(wave["idea_catalog"])):
             raise ValueError("Run checkpoint does not match the idea catalog.")
-        if saved["status"] in {"complete", "no_fitted_equations"}:
+        if saved["status"] in {"complete", "no_fitted_equations", "exploration_complete"}:
             return saved
         if "selection" in saved:
             raise ValueError("Cannot resume after selection has started; locked tests are one-shot.")
@@ -264,6 +272,7 @@ async def execute(
         saved["status"] = "exploring"
 
     wave["config"] = config
+    wave["exploration_only"] = search.exploration_only
     fit_options = dict(starts=search.starts, fitter=search.fitter, budget_ms=search.fit_budget_ms)
     baseline_fit = double_gaussian_parent(up, **fit_options)
 
@@ -475,6 +484,10 @@ async def execute(
         }
         for node, eq in references.items()
     }
+    if search.exploration_only:
+        wave["status"] = "exploration_complete"
+        _write(path, wave)
+        return json.loads(path.read_text())
     wave["confirmation_rule"] = (
         "Lower whole-curve MSE versus the double Gaussian and every used parent; "
         "no 30-degree bin may regress over 5% of the comparator's MSE."
@@ -578,6 +591,8 @@ def settings(args, saved=None):
     previous = dict(saved or {})
     if saved is not None and previous and "spawn" not in previous:
         previous["spawn"] = "double-gaussian"
+    if saved is not None and previous and "exploration_only" not in previous:
+        previous["exploration_only"] = False
     provider = getattr(args, "provider", previous.get("provider", "go"))
     muse = provider == "muse"
     fitter = getattr(
@@ -593,6 +608,8 @@ def settings(args, saved=None):
         raise SystemExit(str(exc)) from exc
     options.update(provider=provider, model=MUSE_MODEL if muse else MODEL)
     options["finalize"] = getattr(args, "finalize", previous.get("finalize", False))
+    if options["exploration_only"] and options["finalize"]:
+        raise SystemExit("--exploration-only cannot be combined with --finalize.")
     for key in ("graph", "seed_ideas"):
         rows = previous.get(key)
         if path := getattr(args, key, None):
@@ -661,6 +678,8 @@ def _run(args, output):
         and (not is_free(entry) or "image/png" not in entry["modalities"]["input"])
     ):
         raise SystemExit(f"{model} unavailable or missing required Go free/PNG support.")
+    if provider == "muse" and not is_zero_priced(entry):
+        raise SystemExit(f"{model} unavailable or not verified zero-priced.")
     if not args.resume:
         _write(manifest_path, manifest)
 
@@ -679,7 +698,7 @@ def _run(args, output):
                 up,
                 _Live(client, model),
                 cohort(explore),
-                cohort(confirm),
+                None if options["exploration_only"] else cohort(confirm),
                 output,
                 final=final,
                 ideas=ideas,
@@ -691,5 +710,5 @@ def _run(args, output):
 
     result = asyncio.run(wave())
     print(f"{result['status']}: {output / 'wave.json'}")
-    if result["status"] != "complete":
+    if result["status"] not in ("complete", "exploration_complete"):
         raise SystemExit(1)

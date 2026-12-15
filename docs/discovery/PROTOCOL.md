@@ -22,7 +22,7 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
   rejected by `load_dataset`). `prepare(..., "strict-holdout-v1")`: activity/concentration thresholds 0.4/0.55, responses scaled to norm 100, cell split seed 42 into
   discovery ½ · selection ¼ · locked-test remainder; `discovery_partition` (seed 881) splits discovery ¾ exploration / ¼ confirmation (791/264 cells in current manifests).
 - **[Current exposure]** Exploration cells are fitted for every candidate and 10/batch are shown as images (`frontier/images.py:prepare_images`, image seed per wave;
-  panels plot *held-out* trials vs the parent fit). Confirmation cells are touched once per frontier run, after exploration (`runner.py:execute`). `edgar compare` accepts
+  panels plot *held-out* trials vs the parent fit). Completed searches normally evaluate confirmation after exploration (`runner.py:execute`). `--exploration-only` stops after the shortlist; partition IDs are still recorded. `edgar compare` accepts
   only `exploration|confirmation|discovery`, refusing selection/locked cells; those are used only under `--finalize` (pick on selection, score locked once, resume blocked).
 - **[Proposed]** Keep a per-cohort exposure ledger: image views, fits, `compare` calls, manual/grid refits, with dates/args. One predeclared confirmation evaluation of a
   frozen shortlist only after eligibility review; further peeking reclassifies those cells as exploration. Inspect `results/frontier/main-100/analysis/` all-cell summaries and trace downstream use before declaring any holdout independent. Unknown exposure is not a clean bill of health (DEC-G2).
@@ -86,8 +86,7 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
 ## 9. Short free-only Muse API smoke (proposed; not run under this audit)
 
 - **[Current]** `--provider muse` → `muse-ember-1.1` (`frontier/runner.py`); endpoint/key/log handling in `go_client.py` (`MUSE_API_KEY_FILE|MUSE_API_KEY|MUSE_DOTENV`,
-  `muse_calls.jsonl`, ledger cap $9.50); defaults symbfitrs/10 starts/5 ms, effort `low`, temp 0.5, 8192 tokens. But the runner only verifies the model *exists* for Muse —
-  unlike Go it does **not** check `is_free(...)`, so freeness is not established by current code.
+  `muse_calls.jsonl`); defaults symbfitrs/10 starts/5 ms, effort `low`, temp 0.5, 8192 tokens. The frontier runner now requires explicit zero input and output prices and rejects unknown or nonzero pricing in the `cost` block. A provider response without this schema blocks generation.
 - **[Proposed smoke, blocked by D1]** Require verified zero pricing, explicit exploration-only termination and a request cap before trying the API. Omitting `--finalize` does **not** skip confirmation. Use a fresh directory, one wave, one batch, one proposal, one generation request including retries, seed 0, symbfitrs 10 starts at 5 ms/start. No fallback.
   Pass only if the manifest and checkpoint identify exploration only, a valid proposal fits, logs account for the request and total cost is verified zero. Otherwise record the failure and stop.
 

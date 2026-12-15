@@ -11,7 +11,7 @@ import pytest
 
 from edgar_study.engine import install
 from edgar_study.frontier.images import FrontierImages
-from edgar_study.go_client import BudgetExhausted, GoClient, Ledger, load_key, role
+from edgar_study.go_client import BudgetExhausted, GoClient, Ledger, is_free, is_zero_priced, load_key, role
 
 
 def fake_transport(replies, bodies):
@@ -230,6 +230,80 @@ async def check_blocked(directory):
 
 def test_each_call_records_how_long_the_event_loop_was_blocked_during_it(tmp_path):
     asyncio.run(check_blocked(tmp_path))
+
+
+def zero_priced_entry(**text_charges):
+    text = {"input": {"price": 0}, "output": {"price": 0.0}, **text_charges}
+    return {"cost": {"text": text}}
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        zero_priced_entry(),
+        zero_priced_entry(cache_read={"price": 0}, cache_write={"price": 0.0}),
+        {
+            "cost": {
+                "text": zero_priced_entry()["cost"]["text"],
+                "audio": {"input": {"price": 0}, "output": {"price": 0}},
+                "image": {"input": {"price": 0.0}},
+            }
+        },
+        zero_priced_entry(input={"price": 0, "cache_read": {"price": 0}}),
+    ],
+)
+def test_zero_priced_accepts_only_explicitly_zero_listed_charges(entry):
+    assert is_zero_priced(entry) is True
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        None,
+        [],
+        {},
+        {"cost": None},
+        {"cost": {}},
+        {"cost": {"image": {"input": {"price": 0}, "output": {"price": 0}}}},
+        {"cost": {"text": None}},
+        {"cost": {"text": {}}},
+        {"cost": {"text": {"input": {"price": 0}}}},
+        {"cost": {"text": {"output": {"price": 0}}}},
+        {"cost": {"text": {"input": 0, "output": {"price": 0}}}},
+        {"cost": {"text": {"input": {"price": 0}, "output": 0}}},
+        {"cost": {"text": {"input": {}, "output": {"price": 0}}}},
+        zero_priced_entry(input={"price": 0.1}),
+        zero_priced_entry(output={"price": 1}),
+        zero_priced_entry(cache_read={"price": 0.01}),
+        zero_priced_entry(cache_write={"price": 2}),
+        {"cost": {"text": zero_priced_entry()["cost"]["text"], "image": {"input": {"price": 0.01}}}},
+        {"cost": {"text": zero_priced_entry()["cost"]["text"], "audio": {"output": {"price": 0.5}}}},
+        zero_priced_entry(output={"price": 0, "tiers": [{"price": 0.01}]}),
+        zero_priced_entry(input={"price": "0"}),
+        zero_priced_entry(output={"price": False}),
+        zero_priced_entry(input={"price": True}),
+        zero_priced_entry(input={"price": None}),
+        zero_priced_entry(input={"price": float("nan")}),
+        zero_priced_entry(input={"price": float("inf")}),
+        zero_priced_entry(input={"price": -0.1}),
+        zero_priced_entry(input={"price": [0]}),
+        zero_priced_entry(input={"price": {"value": 0}}),
+        zero_priced_entry(cache_read={"price": "0"}),
+        zero_priced_entry(cache_read={"price": [0]}),
+        zero_priced_entry(cache_read="free"),
+        zero_priced_entry(cache_read=None),
+        zero_priced_entry(input={"price": 0, "unit": "USD"}),
+    ],
+)
+def test_zero_priced_fails_closed_on_missing_positive_or_malformed_charges(entry):
+    assert is_zero_priced(entry) is False
+
+
+def test_legacy_is_free_still_uses_only_text_input_and_output_prices():
+    entry = zero_priced_entry(cache_read={"price": 0.01})
+    assert is_free(entry) is True
+    assert is_zero_priced(entry) is False
+    assert is_free(zero_priced_entry(output={"price": 0.01})) is False
 
 
 def test_the_key_can_come_from_the_environments_stored_variable(monkeypatch):
