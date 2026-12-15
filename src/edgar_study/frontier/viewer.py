@@ -928,16 +928,16 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
     )
 
 
-def _nav(active, theme="dark", step=None, base=""):
+def _nav(active, theme="dark", step=None, base="", home=False):
     """The tab bar shared by the frontier and charts pages, with the theme switch."""
     links = (("frontier", f"{base}/", "Frontier"), ("charts", f"{base}/charts", "Charts"))
     suffix = "" if step is None else f"?step={int(step)}"
     other = "light" if theme == "dark" else "dark"
     toggle_label = "Light mode" if theme == "dark" else "Dark mode"
-    home = '<a href="/">← All runs</a>' if base else ""
+    home_link = '<a href="/">← All runs</a>' if base or home else ""
     return (
         '<nav class="tabs" aria-label="Views">'
-        + home
+        + home_link
         + "".join(
             f'<a class="{"active" if key == active else ""}" href="{href}{suffix}">{label}</a>'
             for key, href, label in links
@@ -1314,7 +1314,7 @@ def _grid_figure(charts):
     )
 
 
-def render_charts(wave, charts=None, *, snapshot="", layout="", theme="dark", step=None, base=""):
+def render_charts(wave, charts=None, *, snapshot="", layout="", theme="dark", step=None, base="", home=False):
     """Render a standalone comparison with one shared copy of the observed trials."""
     if step is not None:
         episodes = wave.get("episodes", [])
@@ -1336,7 +1336,7 @@ def render_charts(wave, charts=None, *, snapshot="", layout="", theme="dark", st
         "#pareto{width:100%;height:350px;fill:var(--muted);font-size:11px}"
         "#pareto [role=button],.fit{cursor:pointer}"
         "#pareto :is(.highlight,[role=button]:hover){stroke:var(--active);stroke-width:6px}"
-        f'</style></head><body class="{theme}"><main><h1>Knowledge frontier</h1>{_nav("charts", theme, step, base)}'
+        f'</style></head><body class="{theme}"><main><h1>Knowledge frontier</h1>{_nav("charts", theme, step, base, home)}'
         f'<strong class="key">{summary}</strong>'
         f'<section class="chart"><h2>Held-out {figure["title"]}</h2><div class="bar">{controls}</div>'
         '<svg id="pareto" aria-label="Pareto frontier"></svg>'
@@ -1372,7 +1372,9 @@ def _combined_wave(waves):
 def render_pareto_all(waves, charts=None, *, snapshot="", layout="", theme="dark"):
     """Render the combined Pareto chart for every run, with a neuron grid when charts are supplied."""
     if charts is not None:
-        return render_charts(_combined_wave(waves), charts, snapshot=snapshot, layout=layout, theme=theme)
+        return render_charts(
+            _combined_wave(waves), charts, snapshot=snapshot, layout=layout, theme=theme, home=True
+        )
     figure = _pareto_figure(_combined_wave(waves), None, theme)
     controls = "".join(
         f'<label style="color:{figure["colors"][name]}"><input type="checkbox" checked data-baseline="{name}">{name} {mse:.4f}</label>'

@@ -405,6 +405,7 @@ def test_run_pages_link_back_to_the_all_runs_homepage():
     assert back in render(_chart_wave(), base="/linear-100")
     assert back in render_charts(_chart_wave(), _chart_grid(), base="/linear-100")
     assert back in render_pareto_all([_chart_wave()])
+    assert back in render_pareto_all([_chart_wave()], _chart_grid())
 
 
 def _chart_wave():
