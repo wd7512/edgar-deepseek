@@ -12,11 +12,14 @@ import numpy as np
 
 from edgar_study import fitting
 from edgar_study.frontier import compare
+from edgar_study.frontier.domains import power_audit
 from edgar_study.frontier.protocol import split_trials
 from edgar_study.frontier.shape import shape_diagnostics
+from edgar_study.frontier.widths import peak_widths
 
 GRID_POINTS = 7200
 CHUNK_CELLS = 32
+ALL_RESPONSE_TARGET = "all-trials-d3-scale"
 
 
 def _finite(values):
@@ -57,8 +60,18 @@ def audit(summary, upstream, cohort, digest, cell_ids):
     Successful models map to their cell count, nonfinite and flat counts, band
     violation count against the training-only ``fitting.response_band``, and
     scalar maxima and medians from ``shape_diagnostics`` on 7200 grid points plus
-    the endpoint at ``2*pi``. Aggregates with no finite cell values are ``None``.
+    the endpoint at ``2*pi``, together with the median peak width and absolute
+    asymmetry, tied-peak count and undefined-width count from
+    ``widths.peak_widths``. Candidate models whose shortlist entry carries an
+    equation string also map to the ``domains.power_audit`` result for that
+    equation. Aggregates with no finite cell values are ``None``.
     Models recorded as failed in the summary map to ``{"error": message}``.
+
+    The D3 protocol carries no response-target fields. The all-response pilot
+    uses the same native ``strict-holdout-v1`` exploration protocol and adds
+    ``response_target='all-trials-d3-scale'`` and ``n_trials``; when present,
+    both fields must appear together, the target must be that value, and
+    ``n_trials`` must equal the loaded cohort's trial count.
     """
     if not isinstance(summary, dict):
         raise ValueError("summary must be the mapping returned by refit.fit_all")
@@ -82,6 +95,19 @@ def audit(summary, upstream, cohort, digest, cell_ids):
     different = [key for key, expected in expected_protocol.items() if protocol.get(key) != expected]
     if different:
         raise ValueError(f"summary is not the exploration protocol: {', '.join(different)} differ")
+    has_response_target = "response_target" in protocol
+    has_n_trials = "n_trials" in protocol
+    if has_response_target or has_n_trials:
+        if not (has_response_target and has_n_trials):
+            raise ValueError(
+                "summary protocol response_target and n_trials must appear together "
+                "for the all-response protocol"
+            )
+        if protocol.get("response_target") != ALL_RESPONSE_TARGET:
+            raise ValueError(
+                f"summary protocol response_target must be {ALL_RESPONSE_TARGET!r} "
+                "for the all-response protocol"
+            )
     try:
         protocol_ids = [int(cell) for cell in protocol.get("cell_ids", [])]
     except (TypeError, ValueError):
@@ -98,6 +124,11 @@ def audit(summary, upstream, cohort, digest, cell_ids):
         raise ValueError("cohort arrays must have shape (len(cell_ids), trials) with at least two trials")
     if not (np.isfinite(x).all() and np.isfinite(y).all()):
         raise ValueError("cohort contains nonfinite values")
+    if has_response_target and protocol.get("n_trials") != x.shape[1]:
+        raise ValueError(
+            f"protocol n_trials {protocol.get('n_trials')!r} does not match cohort "
+            f"trial count {x.shape[1]} for response_target {ALL_RESPONSE_TARGET!r}"
+        )
     train, _held = split_trials(x)
     band = np.asarray(fitting.response_band(y[:, train]))
 
@@ -142,6 +173,15 @@ def audit(summary, upstream, cohort, digest, cell_ids):
                 f"expected {(len(ordered_ids), len(spec.names))}"
             )
 
+        entry = shortlist.get(spec.name) if isinstance(shortlist, dict) else None
+        equation = entry.get("equation") if isinstance(entry, dict) else None
+        audited_power = None
+        if spec.kind == "candidate" and isinstance(equation, str) and equation.strip():
+            try:
+                audited_power = power_audit(equation, tuple(spec.names), params)
+            except ValueError as exc:
+                raise ValueError(f"model {spec.name!r} power_audit failed: {exc}") from exc
+
         evaluate = _evaluator(spec.model, grid, endpoint_grid)
         keys = (
             "endpoint_mismatch",
@@ -153,7 +193,10 @@ def audit(summary, upstream, cohort, digest, cell_ids):
             "peak_minus_opposite",
         )
         parts = {key: [] for key in keys}
+        parts["width_degrees"] = []
+        parts["asymmetry"] = []
         band_violations = 0
+        tied_peak_count = 0
         for begin in range(0, len(params), CHUNK_CELLS):
             stop = begin + CHUNK_CELLS
             curves, endpoints = evaluate(jnp.asarray(params[begin:stop], dtype=jnp.float32))
@@ -163,12 +206,16 @@ def audit(summary, upstream, cohort, digest, cell_ids):
                 np.asarray(endpoints),
                 band=(band[begin:stop, 0], band[begin:stop, 1]),
             )
+            widths = peak_widths(curves)
             band_violations += int(np.count_nonzero((block["band_below"] > 0) | (block["band_above"] > 0)))
+            tied_peak_count += int(np.count_nonzero(widths["tied_peak"]))
             for key in keys:
                 parts[key].append(block[key])
+            parts["width_degrees"].append(widths["width_degrees"])
+            parts["asymmetry"].append(widths["asymmetry"])
 
         values = {key: np.concatenate(chunks) for key, chunks in parts.items()}
-        result[spec.name] = {
+        audited = {
             "n": len(ordered_ids),
             "nonfinite": int(np.count_nonzero(values["nonfinite"])),
             "flat": int(np.count_nonzero(values["flat"])),
@@ -178,5 +225,12 @@ def audit(summary, upstream, cohort, digest, cell_ids):
             "median_harmonic_1": _median_or_none(values["harmonic_1"]),
             "median_harmonic_2": _median_or_none(values["harmonic_2"]),
             "median_peak_minus_opposite": _median_or_none(values["peak_minus_opposite"]),
+            "median_width_degrees": _median_or_none(values["width_degrees"]),
+            "median_abs_asymmetry": _median_or_none(np.abs(values["asymmetry"])),
+            "tied_peak_count": tied_peak_count,
+            "undefined_width_count": int(np.count_nonzero(~np.isfinite(values["width_degrees"]))),
         }
+        if audited_power is not None:
+            audited["power_audit"] = audited_power
+        result[spec.name] = audited
     return result
