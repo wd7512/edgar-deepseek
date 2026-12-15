@@ -102,6 +102,7 @@ input[type=search]{font:inherit;max-width:100%;padding:6px;background:var(--pane
 #diff{padding:8px;background:var(--panel)}#diff output{font-variant-numeric:tabular-nums}
 .neurons span{flex:1;text-align:center}#formula{overflow-wrap:anywhere;min-width:0;flex:1}
 .equation{display:block;max-width:100%;overflow:auto;color:var(--code);padding:8px 0}
+.params{white-space:nowrap;color:var(--muted)}.params math{font-size:1em}
 math{font-size:19px;math-style:normal}math mi[mathvariant=normal]{font-family:serif}
 .equation:focus{outline:1px solid var(--line)}.equation button{position:sticky;left:0;display:block;margin-bottom:6px;font-size:11px}
 dialog{width:min(1100px,96vw);color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:10px}
@@ -178,9 +179,37 @@ function typeset(host, source) {
     host.prepend(button);
   } catch {}
 }
+function typesetParams(host) {
+  const source = (host.textContent || '').trim();
+  const inner = source.match(/^\{(.*)\}$/);
+  if (!inner) return;
+  const names = inner[1].split(',').map(name => name.trim()).filter(Boolean);
+  if (!names.length) return;
+  const symbols = {theta:'θ',pi:'π',alpha:'α',beta:'β',sigma:'σ',mu:'μ',phi:'φ',delta:'δ'};
+  const m = (tag,...parts) => {
+    const node = document.createElementNS('http://www.w3.org/1998/Math/MathML',tag);
+    node.append(...parts);
+    return node;
+  };
+  const items = [m('mo','{')];
+  names.forEach((name,i) => {
+    const match = name.match(/^(.+?)(?:_(.+)|(\d+))$/);
+    const base = match ? match[1] : name;
+    const sub = match ? (match[2] || match[3]) : null;
+    let token = m('mi',symbols[base] || base);
+    if (!symbols[base] && base.length > 1) token.setAttribute('mathvariant','normal');
+    items.push(sub ? m('msub',token,m('mtext',sub)) : token);
+    if (i < names.length - 1) items.push(m('mo',','));
+  });
+  items.push(m('mo','}'));
+  const math = m('math',m('mrow',...items));
+  math.setAttribute('aria-label',source);
+  host.replaceChildren(math);
+}
 function renderMath(scope) {
   if (!scope) return;
   for (const code of scope.querySelectorAll('code:not(.equation)')) typeset(code,code.textContent);
+  for (const params of scope.querySelectorAll('.params')) typesetParams(params);
 }
 """
 
@@ -261,7 +290,7 @@ async function preview(item) {
   try {
     const response = await fetch(($('main').dataset.base || '') + '/curve?fit='+fit);
     if (!response.ok) throw Error();
-    const {label,y} = await response.json();
+    const {label,parameters,y} = await response.json();
     if (host.dataset.fit !== fit) return;
     const lo = Math.min(...y), hi = Math.max(...y);
     const points = y.map((v,i) => `${8+284*i/(y.length-1)},${101-92*(v-lo)/(hi-lo || 1)}`);
@@ -269,7 +298,14 @@ async function preview(item) {
       <polyline points="${points.join(' ')}" fill="none" stroke="currentColor" stroke-width="2"/>
       <g fill="currentColor" font-size="11"><text x="6" y="119">0°</text><text x="138" y="119">180°</text>
       <text x="269" y="119">360°</text></g></svg>`;
-    host.append(`${label} · ${lo.toFixed(2)} to ${hi.toFixed(2)}`);
+    host.append(`${label} · ${lo.toFixed(2)} to ${hi.toFixed(2)} `);
+    if (parameters) {
+      const params = document.createElement('span');
+      params.className = 'params';
+      params.textContent = parameters;
+      host.append(params);
+      typesetParams(params);
+    }
   } catch {
     if (host.dataset.fit === fit) host.textContent = 'Curve unavailable for this equation.';
   }
@@ -815,6 +851,12 @@ def _parameter_set(equation, initial=None):
     return "{" + ", ".join(names) + "}" if names else ""
 
 
+def _parameter_html(equation, initial=None):
+    """The free-parameter set as a math element, with the plain set as its fallback."""
+    names = _parameter_set(equation, initial)
+    return f'<span class="params" role="math">{escape(names)}</span>' if names else ""
+
+
 def _mode(event):
     legacy = {"root": "independent_root", "detour": "anomaly_detour"}
     fallback = "combination" if event.get("parents") else legacy.get(event.get("lane"), "single_idea")
@@ -879,7 +921,7 @@ def curve(wave, fit):
     if not np.isfinite(y).all():
         raise ValueError("Nonfinite curve.")
     parameter_set = _parameter_set(proposal.get("equation"), equation.initial)
-    return {"label": f"{name} · {label}" + (f" · {parameter_set}" if parameter_set else ""), "y": y.tolist()}
+    return {"label": f"{name} · {label}", "parameters": parameter_set, "y": y.tolist()}
 
 
 def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links=""):
@@ -888,7 +930,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
         [
             '<details class="probe" data-equation-id="seed" data-score="0">'
             f"<summary>Starting equation · {_score_label(baseline_metrics)}</summary>"
-            f"<code>{escape(seed)}</code> {_parameter_set(seed)}{_metrics_detail(baseline_metrics)}</details>"
+            f"<code>{escape(seed)}</code> {_parameter_html(seed)}{_metrics_detail(baseline_metrics)}</details>"
         ]
         if seed
         else []
@@ -908,7 +950,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
                 rejected = proposal.get("equation") if isinstance(proposal, dict) else None
                 source = (
                     f"<code>{escape(rejected)}</code> "
-                    + _parameter_set(
+                    + _parameter_html(
                         rejected, proposal.get("initial") if isinstance(proposal, dict) else None
                     )
                     if isinstance(rejected, str)
@@ -935,7 +977,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
             initial = proposal.get("initial") if isinstance(proposal, dict) else None
             equations.append(
                 f'<details data-equation-id="{batch}-{i}" data-rank="{rank or ""}"{attr}><summary>{label} · {score}</summary>'
-                f"<code>{escape(equation)}</code> {_parameter_set(equation, initial)}{_metrics_detail(candidate.get('metrics'))}"
+                f"<code>{escape(equation)}</code> {_parameter_html(equation, initial)}{_metrics_detail(candidate.get('metrics'))}"
                 + (f"<p>{escape(error)}</p>" if error else "")
                 + "</details>"
             )
@@ -950,7 +992,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
     ):
         cards.append(
             f"<p>Reference equation · {_score_label(reference.get('exploration'))}<br>"
-            f"<code>{escape(reference['equation'])}</code> {_parameter_set(reference['equation'], reference.get('initial'))}</p>"
+            f"<code>{escape(reference['equation'])}</code> {_parameter_html(reference['equation'], reference.get('initial'))}</p>"
         )
     history = "".join(cards) or "<p>No probes yet.</p>"
     return (
@@ -1106,7 +1148,13 @@ function update() {
     } else {
       typeset(formula,item?.equation || selected);
       const set = item?.parameter_set || parameter_sets?.[item?.equation || selected];
-      if (set) formula.append(' ',set);
+      if (set) {
+        const params = document.createElement('span');
+        params.className = 'params';
+        params.textContent = set;
+        formula.append(' ',params);
+        typesetParams(params);
+      }
     }
     const score = item?.label || dots.get(selected)?.getAttribute('aria-label');
     if (score) formula.prepend(score);
@@ -1611,7 +1659,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
                 fit_initial = fit_proposal.get("initial") if isinstance(fit_proposal, dict) else None
                 content += (
                     f'<div class="batch-fit">Batch best · {_metrics_line(fit["metrics"])}'
-                    f"<code>{escape(_equation(fit))}</code> {_parameter_set(_equation(fit), fit_initial)}</div>"
+                    f"<code>{escape(_equation(fit))}</code> {_parameter_html(_equation(fit), fit_initial)}</div>"
                 )
         if not large:
             content += "<small>Click a node for probes and equations · Drag to move · AND requires every parent fit</small>"

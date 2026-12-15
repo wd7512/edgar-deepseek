@@ -428,6 +428,7 @@ def test_rendered_equations_show_their_free_parameter_sets():
     assert "{b, a1, m, s, a2}" in page
     assert "{b, a, m, s}" in page
     assert "{b, a}" in page
+    assert 'class="params" role="math"' in page
     seeded = wave | {
         "config": {
             "seed_ideas": [{"node": "idea-1", "equation": "b + a*sin(theta)", "initial": {"b": 1, "a": 1}}]
@@ -451,7 +452,9 @@ def test_charts_payload_carries_free_parameter_sets():
 def test_curve_label_names_the_free_parameter_set():
     from edgar_study.frontier.viewer import curve
 
-    assert curve(_chart_wave(), "1-2")["label"] == "Batch 1 · #2 · Initial parameters · illustrative · {b, a}"
+    example = curve(_chart_wave(), "1-2")
+    assert example["label"] == "Batch 1 · #2 · Initial parameters · illustrative"
+    assert example["parameters"] == "{b, a}"
 
 
 def _chart_wave():
