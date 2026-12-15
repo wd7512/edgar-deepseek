@@ -8,7 +8,8 @@ the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); 
 - **[Current]** Legacy raw front = recorded metrics in `results/runs/{linear-100,linear-1000,edgar-gaussian-1000,manual}/wave.json` (gitignored) and
   `experiments/pareto-equations.{md,jsonl}` (`recorded_mse`), plus `experiments/manual-trials.jsonl`, `experiments/seeds/{recovered-front,manual-front,edgar-peaky}.json`.
   Values came from each run's own fitter/starts/warm starts/`--complexity-score`/spawn (`manifest.json`, `wave.json:config`).
-- **[Proposed] Freeze:** hash-copy those files to an audit snapshot; never overwrite `wave.json`/`charts.json` in place. The raw front stays a historical
+- **[Frozen 2026-12-15, DEC-G1]** Copied the six tracked sources, four waves and three frontier manifests to `results/discovery/legacy-167d0e0/` locally before refitting. All 13 copies verified against the [SHA-256 inventory](legacy-167d0e0.sha256). From the snapshot directory, run `shasum -a 256 -c ../../../docs/discovery/legacy-167d0e0.sha256`. The revision identifies the audit checkout, not the code that generated each historical run.
+  Never overwrite `wave.json`/`charts.json` in place. The raw front stays a historical
   record of what the search saw; cancelled/`exploring` runs are labelled as such, not completed.
 - **[Current]** Canonical refit tools exist but differ: `edgar compare` (`src/edgar_study/frontier/compare.py`, `native`|`common-start`, fitters `lm-bounded|adam` only)
   writes `summary.json` with a full protocol block; `scripts/pareto_grid.py` and `frontier-manual` refit on exploration, 10 starts, `max_iter=200`. Legacy symbfitrs

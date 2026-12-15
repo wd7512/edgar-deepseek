@@ -23,6 +23,31 @@ At `71c9780`, [runner.py](../../src/edgar_study/frontier/runner.py) checks the G
 
 Keep the existing CLI and old wave reader as entry points. Introduce each boundary behind its caller, compare old and new output on the same fixtures, then retire duplicated logic. Avoid a simultaneous rewrite of the optimiser, search and viewer. No new dependency is required for this plan.
 
+## Historical evidence and identities (D2)
+
+Schema 1 uses SHA-256 over `edgar-deepseek.identity` followed by a NUL byte and
+the UTF-8 JSON envelope `{kind, payload, schema_version}`. Object keys are sorted;
+arrays retain order. Use compact separators, literal Unicode and finite numbers
+([implementation](../../src/edgar_study/frontier/identity.py),
+[reference vector](../../tests/unit/frontier/test_identity.py)). This schema versions
+the evidence projection separately from the existing wave format.
+
+An equation identity requires the exact expression, an explicit evaluator version
+and ordered parameter names. A new start does not change that identity. A source
+record can be located even when the evaluator is unknown. Keep the candidate ID
+absent in that case. For example, the five matching texts between `linear-100`
+and batch zero of `linear-1000` have identical published refit values. These rows
+document two source locations each; they do not establish ten independent refits.
+
+`frontier.journals.replay(path, source)` reads `manual` or `pareto` JSONL. The
+file digest pins the snapshot. The source record ID covers the journal kind,
+one-based line, locator, equation, ordered parameter names, initial values, complexity
+and observations. Appending rows changes the file digest but preserves earlier IDs.
+Each measurement has a separate evidence ID and label (`training`, `recorded` or
+`refit`). Missing scientific provenance is explicit in `provenance`; reject unknown
+schema versions before comparing records. Reproduce the tracked replay with
+`uv run pytest tests/unit/frontier/test_journals.py`.
+
 ## Minimum persisted evidence (proposed)
 
 | Record | Required information |

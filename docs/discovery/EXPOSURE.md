@@ -50,7 +50,8 @@ the only local eligible-ID list found is the `row,cell_id` metadata columns of
 `results/frontier/main-100/analysis/per-neuron-metrics.csv`. Section 6 shows how cohorts were
 re-derived from IDs alone and verified exactly against the frontier manifests.
 
-Key local artifacts (SHA-256, first 16 hex chars; full snapshot still to be frozen per PROTOCOL §1):
+Key local artifacts (SHA-256, first 16 hex chars). The later [§1 snapshot](legacy-167d0e0.sha256)
+includes the frontier waves, manifests and tracked sources, not the broader historical analyses below.
 
 | Artifact | SHA-256 (prefix) |
 | --- | --- |

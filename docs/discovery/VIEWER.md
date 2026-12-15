@@ -31,6 +31,7 @@
 
 - Show all three side-by-side per selected equation (`recorded 2.5000 · refit 2.7700 · confirmed —`), each `—` when its source is missing; no lane is inferred from another. Selection/locked results (`wave.selection`/`wave.locked`) are never rendered as “confirmed”.
 - A separate scientific view recomputes dominance over all compatible evaluations in a named candidate pool. Show coverage (evaluated/eligible), exclusions and the active metric in the heading, summary and URL. Refitting only the old front yields a shortlist comparison, not a reconstructed full front.
+- Journal source IDs locate evidence only. For example, manual trials 24 and 54 have identical equation text but different refit measurements. Show both in historical detail. Neither text equality nor a distinct source ID establishes that two observations came from independent fits.
 - Combined **View all** keeps `_combined_wave()` semantics (run-prefixed nodes, dedupe by equation text) and names the contributing runs; a point found in several runs shows every run slug, not just the winner.
 
 ## 4. Uncertainty and provenance
