@@ -1,0 +1,1 @@
+Make the Pareto grid script fall back to a single-start fit, then skip the row, when a multistart fit is nonfinite (for example a jittered negative exponent in `((1+cos)/2)**p`), instead of aborting the whole grid.

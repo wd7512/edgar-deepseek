@@ -100,6 +100,17 @@ def grid_subset(front, count):
     return [front[i] for i in sorted(keep)]
 
 
+def fit_grid_row(item, cohort, starts):
+    """Fit one Pareto equation for the grid, falling back to one start if multistart is nonfinite."""
+    equation = compile_equation({"equation": item["equation"], "initial": item["initial"]})
+    for attempt_starts in (starts, 1):
+        try:
+            return equation, fit_equation(equation, cohort, 200, starts=attempt_starts)
+        except (ValueError, FloatingPointError, OverflowError):
+            continue
+    return None, None
+
+
 def plot(rows, cohort, picks, path):
     x, y = cohort
     degrees = np.rad2deg(np.asarray(x))
@@ -158,8 +169,10 @@ def main(argv=None):
     default = {item["equation"] for item in grid_subset(front, args.grid_rows)}
     rows = []
     for item in front:
-        equation = compile_equation({"equation": item["equation"], "initial": item["initial"]})
-        result = fit_equation(equation, cohort, 200, starts=args.starts)
+        equation, result = fit_grid_row(item, cohort, args.starts)
+        if result is None:
+            print(f"Skipping {item['equation']}: fit stayed nonfinite")
+            continue
         rows.append(
             {
                 "name": f"{item['complexity']:.2f} · {item['parameters']}p · {result.mse:.4f}",
