@@ -1,5 +1,64 @@
 # Periodic two-peak refits
 
+## Results
+
+**Shared asymmetry helped after refitting.** In all three pairs it lowered
+mean held-out error on both targets and reduced matched spectral distance
+in all 18 pair-by-target-by-seed comparisons. All directions survived
+using the same 34 ranks throughout. This meets the directional criterion
+in G11. Only skew-p8 versus chord-p7 had paired 95% intervals below zero
+on both targets. The three seeds vary repeat assignment on one recording.
+
+Full paired intervals, shape and spectral tables: [positive responses](CHORD-positive.md)
+and [all responses](CHORD-all.md). The 9,492 new fits used `c3ff6ab`.
+
+| Model | Parameters | Positive MSE | All MSE | Negative curves, positive / all |
+| --- | ---: | ---: | ---: | ---: |
+| Double Gaussian | 5 | 2.854305 | 1.558395 | 0 / 0 |
+| Paper | 11 | 2.841174 | 1.547808 | 0 / 0 |
+| Manual 46 | 10 | 2.822595 | 1.538424 | 6 / 59 |
+| Split-9 | 9 | 2.836841 | 1.542551 | 15 / 64 |
+| chord-6 | 6 | 2.854339 | 1.559252 | 12 / 50 |
+| skew-7 | 7 | 2.849500 | 1.553531 | 29 / 72 |
+| chord-p7 | 7 | 2.854833 | 1.558745 | 6 / 26 |
+| skew-p8 | 8 | 2.848003 | 1.550645 | 14 / 80 |
+| chord-po8 | 8 | 2.848345 | 1.551074 | 10 / 43 |
+| skew-po9 | 9 | 2.847552 | 1.546169 | 16 / 70 |
+
+**Skew-po9 was closest to the recording on every matched mask**, with
+two fewer parameters than the paper equation. The margins on all responses
+were small. Positive seeds retained 36, 34 and 37 of 39 ranks; all-response
+seeds retained 34, 34 and 35. Below are RMS log distances on their common
+intersection (11–34 and 37–46), not the full window.
+
+| Model | Positive seeds 0 / 1 / 2 | All seeds 0 / 1 / 2 |
+| --- | --- | --- |
+| Paper | 0.20496 / 0.25110 / 0.25373 | 0.29561 / 0.37876 / 0.39889 |
+| skew-po9 | 0.18319 / 0.23577 / 0.23538 | 0.29092 / 0.37843 / 0.39833 |
+| Manual 46 | 0.48991 / 0.59488 / 0.64876 | 0.59512 / 0.72254 / 0.84222 |
+
+**Prediction remains unresolved against the paper model.** Skew-po9 minus
+paper was +0.006378 [−0.000217, +0.014553] on positive responses and
+−0.001639 [−0.007522, +0.001952] on all responses. It beat paper in 404
+and 405 of 791 cells, respectively. Manual 46 retained lower MSE on both.
+
+For a post-hoc influence check, omit the cell with the largest absolute
+paired MSE difference on each target. On positive responses omitting 13490
+reduced the difference to +0.004150. On all responses omitting 9746
+reversed it to +0.000784 (that cell alone scored 1.6084 versus paper's
+3.5237). Recomputing `population.empirical` and `population.matched` on
+the corresponding 790 rows without refitting, then comparing on the same
+34 ranks, still favoured skew-po9 in all six cases. All primary tables
+retain every cell.
+
+The 7,200-point grid found no flat, nonfinite or guard-band failures.
+The guard allows negative responses: skew-po9 reached −0.443 on the
+all-response grid. This limits its interpretation as a firing rate.
+Its expanded grammar score was 9.894 against Split-9's 9.591, so equal
+parameter counts hide extra structure. Despite matrix multiplication
+warnings, all saved eigenvalues through rank 49 were finite and the
+recording and four reference spectra reproduced G10 exactly.
+
 ## Frozen design
 
 [DEC-G11](DECISIONS.md#dec-g11--refit-paired-periodic-flanks--2026-12-16)
