@@ -1,0 +1,14 @@
+{
+  "cusp-8": {
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)-h*abs(sin(theta-r)))",
+    "initial": {"p": 3, "q": 3, "r": 3, "a": 0.6, "k": 1, "c": 0.3, "b": 0.35, "h": 0.3}
+  },
+  "round-8": {
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)-h*sqrt(sin(theta-r)**2+0.01))",
+    "initial": {"p": 3, "q": 3, "r": 3, "a": 0.6, "k": 1, "c": 0.3, "b": 0.35, "h": 0.3}
+  },
+  "split-9": {
+    "equation": "b+c*exp(a*cos(theta-p)+k*cos(2*theta-q)-(h+d*cos(theta-r))*abs(sin(theta-r)))",
+    "initial": {"p": 3, "q": 3, "r": 3, "a": 0.6, "k": 1, "c": 0.3, "b": 0.35, "h": 0.3, "d": 0}
+  }
+}
