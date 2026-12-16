@@ -1,6 +1,24 @@
 # Viewer: living UI refactor plan
 
-> Status: proposal, 2026-12-15. Keep the stdlib server and offline assets. Split record projection, rendering and interaction behind the existing CLI. Index: [README.md](README.md) · Code: [viewer.py](../../src/edgar_study/frontier/viewer.py), [complexity.py](../../src/edgar_study/frontier/complexity.py), [cli.py](../../src/edgar_study/cli.py). Update this file whenever ranking, layout, or a data field changes.
+> Status: D5 baseline captured 2026-12-16; UI changes pending. Keep the stdlib server and offline assets. Split record projection, rendering and interaction behind the existing CLI. Index: [README.md](README.md) · Code: [viewer.py](../../src/edgar_study/frontier/viewer.py), [complexity.py](../../src/edgar_study/frontier/complexity.py), [cli.py](../../src/edgar_study/cli.py). Update this file whenever ranking, layout, or a data field changes.
+
+## Before changing the viewer
+
+At `c57630c`, `viewer.py` and `test_viewer.py` were unchanged from
+`71c9780`. All 33 existing viewer tests passed. With `_chart_wave()` and
+`_chart_grid()` from `test_viewer.py`, the recorded front in order was
+`b + a*cos(theta)` (2.8), then `b + a*exp(-0.5*(wrap(theta-m)/s)**2)` (2.5).
+The default charts page was 24,487 UTF-8 bytes. Decoding the JSON pair
+and calling `render_charts(*pair).encode()` took 0.163 ms per call
+(median of five batches of 100 after warmup); a separate warm call peaked
+at 125,068 bytes in `tracemalloc`. These are small-fixture observations,
+not browser load times, large-run benchmarks or performance thresholds.
+
+**Next slice:** add failing fixtures for conflicting recorded/refit scores,
+missing confirmation and a manual refit-source row. Extract read-only
+projection and add labels before changing layout. Preserve both front
+members and their order. The existing tests do not establish the new
+acceptance criteria or keyboard behaviour.
 
 ## 1. Ground truth today
 

@@ -2,6 +2,25 @@
 
 [Delivery board](README.md) · [Scientific protocol](PROTOCOL.md) · [Decision log](DECISIONS.md)
 
+## Implementation checkpoint — 2026-12-16
+
+- **Runner:** exploration-only termination, price checks and durable request
+  accounting are implemented. The live smoke remains blocked by missing pricing.
+- **Evidence:** historical replay and new exploration sidecars are implemented.
+  The proposed record schema below is broader than the current guarantees.
+  In particular, a source location does not identify an independent fit.
+- **Evaluation:** `frontier/refit.py` produces fit summaries; `all_trials.py`
+  supplies the alternate response target. `curve_audit.py`, `geometry_run.py`
+  and the report modules consume saved fits. The D3/D4 panels are separate
+  artifacts, not automatically linked evaluations in every legacy wave.
+- **Presentation:** `frontier/viewer.py` still combines projection, HTML and
+  interaction. Next extract the read-only mapping from wave and optional
+  chart records to labelled values. Keep legacy ranking intact; missing
+  provenance must stay visible. See [D5](VIEWER.md).
+- **Search:** the policy/orchestration split and validation of weighted
+  sampling probabilities remain open. Request accounting does not establish
+  that two search strategies received comparable opportunities.
+
 ## First slice: make a smoke run safe to interpret
 
 At `71c9780`, [runner.py](../../src/edgar_study/frontier/runner.py) checks the Go model's price but treats a listed Muse model as eligible. It also progresses from the last exploration batch to confirmation even with `finalize=False`. The latter controls later selection/testing. A short run is therefore not automatically an exploration-only probe.

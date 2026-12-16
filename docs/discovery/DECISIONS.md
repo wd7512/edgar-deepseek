@@ -1,6 +1,6 @@
 # Discovery decisions register
 
-**Living register — created and last reviewed 2026-12-15.** Index: [Discovery README](README.md). Append dated entries; never rewrite history — supersede it.
+**Living register — created 2026-12-15; reviewed 2026-12-16.** Index: [Discovery README](README.md). Append dated entries; never rewrite history — supersede it.
 
 **How to read.** Status: `Accepted` = binding until superseded; `Proposed` = not yet binding; `Superseded`/`Rejected` = closed. Evidence labels: **[paper]** = what a cited paper claims; **[local]** = this repo's code/docs/artifacts; **[choice]** = our inference or decision. A paper never endorses our G/P choices merely by being cited. IDs are stable and never reused.
 
@@ -80,6 +80,13 @@
 - **Design:** Freeze the [six equations and three paired contrasts](CHORD.md) before fitting. Independent widths in every model; add one shared skew at each of three levels of flexibility. Refit both response targets with the G9 split and solver budget. Initial centres, amplitudes, baseline and widths come from the paper estimator on training trials only. This differs from the constant starts of the G10 grammar probes. Compare procedures, not global optima.
 - **Alternatives:** Directly tying the paper flank widths conflates asymmetry with the wrap seam. Independent skew per peak costs another parameter and weakens the parsimony test. Keep exponents bounded and smooth the origin to avoid undefined gradients; this does not test an exact cusp.
 - **Falsification:** For each pair require lower mean held-out MSE on both targets and smaller matched distance at every seed on both targets before describing a consistent benefit. Report all contrasts, positive-rank coverage and shape diagnostics. Without 39 common ranks results remain partial. Check whether the direction survives intersecting all six masks. No selection, exclusion or confirmatory claim.
+
+### DEC-G12 — Return to infrastructure delivery — Accepted 2026-12-16
+
+- **Scope:** Infrastructure is the branch deliverable. Retain G8–G11 and their outputs as exploratory case studies. Pause candidate expansion and the proposed hybrid. No change to scientific endpoints or cohort permissions.
+- **Evidence:** **[local]** The [paired refits](CHORD.md) showed that a comparison can change with a single cell, and [G10](SHAPE.md) showed sensitivity to rank coverage. The legacy viewer still renders recorded scores and separate curve refits without the full planned provenance display.
+- **Choice:** Prioritise [D5](VIEWER.md) over another refit round. Begin offline with source labels and missing-data cases. A live provider probe and a full-pool reconstruction are unnecessary for that work.
+- **Acceptance:** A viewer change fails if it changes the legacy front, treats missing evidence as observed, or implies independent validation from historical confirmation. Revisit equation work only as a separately scoped study.
 
 ## Proposed choices (not yet accepted)
 

@@ -1,8 +1,21 @@
 # Discovery infrastructure
 
-**Working branch:** `refactor/discovery-infrastructure` · **Baseline:** `71c9780` · **Updated:** 2026-12-15
+**Working branch:** `refactor/discovery-infrastructure` · **Baseline:** `71c9780` · **Updated:** 2026-12-16
 
-Can we find a simpler tuning curve that predicts unseen responses and preserves the observed structure of the neural population? A faster search, a better fit and a better biological explanation are three separate results. Track each against a frozen baseline.
+**Primary goal: make discovery runs reproducible, comparable and inspectable.**
+Preserve historical results, account for generation attempts, separate fitting
+from evaluation and show where every displayed score came from. A better
+equation is a possible scientific outcome, not a release requirement.
+
+**Current handoff (DEC-G12): D5 viewer.** Start with a read-only projection
+and provenance labels on synthetic fixtures. Preserve recorded ordering and
+show missing evidence explicitly. [Baseline and acceptance checks](VIEWER.md).
+No provider, dataset or new refits are needed for this step.
+
+The [D3 benchmark](D3-A.md), [D4 diagnostics](D4.md), [shape probes](SHAPE.md)
+and [paired refits](CHORD.md) are retained as worked examples and regression
+references. Further equation design, including the suggested hybrid, and
+full-pool refits are paused. The current studies do not benchmark search policies.
 
 | Living record | Update it when… |
 | --- | --- |
@@ -20,19 +33,19 @@ Move a row to done only with a commit or artifact and an acceptance result. Incl
 
 | ID | State | Deliverable | Evidence needed to close |
 | --- | --- | --- | --- |
-| D0 | In review | Baseline and living plans | Links verified against the branch; decisions separated from proposals |
+| D0 | Done | Baseline and living plans | `20b1f92`; local links and heading anchors in the six living documents checked at `c57630c`. [Register](DECISIONS.md) separates accepted decisions from proposals. |
 | Q1 | Done | Restore the baseline quality checks | `fbb505f` moved grid generation into the tested package and retained the CLI. Eight grid tests passed and `uv run check` changed from exit 1 to 0. |
 | D1 | Done | Exposure inventory, zero-cost Muse check and exploration-only stop | [Inventory](EXPOSURE.md) and `0331a5a`: offline tests reject unknown/paid prices and exercise resume. All 456 tests and five gates passed. Live API access remains unverified. |
 | D1a | Implemented; live probe blocked | Enforce the one-request smoke budget across retries and repairs | `3d70566` ([DEC-G6](DECISIONS.md)): 155 focused tests passed. [§9 preflight](PROTOCOL.md#9-short-free-only-muse-api-smoke-proposed-not-run-under-this-audit): catalog omitted pricing; no generation. |
 | D2 | Done | Versioned run, candidate and evaluation identities | `22138cc` [snapshot](legacy-167d0e0.sha256): 13 files verified. Replayed 79 manual and 68 Pareto rows as 294 labelled measurements. `f59ca70` retained 6,294 source locations. [New-run sidecar](ARCHITECTURE.md#new-exploration-runs-sidecar-contract-dec-g7) restored a missing suffix byte-for-byte; 635 tests passed. |
 | D3 | Pilot complete | Reproducible benchmark refits | [D3-A results](D3-A.md): 22 models × 791 cells scored; all three repeats matched exactly. DEC-G8 passed. Full-pool expansion awaits a decision. |
-| D3 fitter follow-up | Requested | Assess `symbfitrs` for canonical refits | [11 issues filed](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements). We expect developer updates soon; release timing is unconfirmed. Verify a released version against the JAX pilot. |
+| D3 fitter follow-up | Requested | Assess `symbfitrs` for canonical refits | [11 issues filed](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements). Verify a released version against the JAX pilot before changing the reference fitter. |
 | D4 | Three comparisons complete | Complexity, shape and population diagnostics | [Results](D4.md): Manual 46 had lowest MSE on both targets. The paper model was closest on partial spectral masks. Full-window coverage, empirical shape comparisons and independent validation remain open. |
 | D4 shape follow-up | Eight interventions and three probes complete | Test periodic cusps and paper peak features | [Mechanisms and probes](SHAPE.md): equalising flanks worsened spectral agreement; the exponent effect depended on rank selection. Split-9 improved partial-mask geometry relative to Manual 46 at higher predictive error. |
 | D4 periodic refits | Three pairs complete | Test shared asymmetry after refitting | [Paired refits](CHORD.md): skew-po9 was closest on partial masks. Its all-response MSE advantage over paper reversed when one cell was omitted. |
-| D5 | Planned | Comparable-front viewer | Pass [viewer checks](VIEWER.md) on mixed legacy and current records |
-| D6 | Blocked by D1–D5 | Matched search pilot | Frozen arms, budgets and seeds; replicate-level results including failed attempts |
-| D7 | Decision required | Independent validation | Document exposure disposition and secure an eligible evaluation sample before scoring |
+| D5 | Baseline captured; implementation next | Comparable-front viewer | 33 legacy tests passed. Deliver [viewer phases and checks](VIEWER.md) on mixed legacy and current records; test the scientific view separately. |
+| D6 | Blocked | Matched search pilot | Verify free API access, audit sampling probabilities, finish D5 and freeze arms, budgets and seeds. Report replicates including failures. |
+| D7 | Blocked on new data | Independent validation | [Disposition recorded](EXPOSURE.md); secure a fresh recording and approve its protocol before scoring. |
 
 ## Baseline to reproduce
 

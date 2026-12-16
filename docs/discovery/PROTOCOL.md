@@ -3,6 +3,16 @@
 Status: living plan, not results. **[Current]** = behaviour in code/tracked artifacts today. **[Proposed]** = audit rule to freeze before
 the next confirmatory look. Decisions/amendments: [DECISIONS.md](DECISIONS.md); overview: [README.md](README.md). No score moves between protocols.
 
+**Scope checkpoint (2026-12-16, DEC-G12).** D3-A and D4 exercised the
+evaluation pipeline. The [G10 interventions and probes](SHAPE.md) and
+[G11 paired refits](CHORD.md) are completed exploration studies, not new
+search objectives. Their [exposure summary](EXPOSURE.md#post-audit-development-access)
+records reuse of the same cohort. D5 uses synthetic fixtures first. Preserve
+target, split, fitting policy, score source and spectral rank coverage when
+displaying comparisons. In particular, do not rank positive-only and
+all-response MSE together or merge distances computed on different masks.
+No D6 search arms or D7 validation protocol have been approved.
+
 ## 1. Freeze the legacy front; refit canonically, separately
 
 - **[Current]** Legacy raw front = recorded metrics in `results/runs/{linear-100,linear-1000,edgar-gaussian-1000,manual}/wave.json` (gitignored) and

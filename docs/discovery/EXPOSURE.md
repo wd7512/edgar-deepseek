@@ -346,5 +346,23 @@ Consequences and required follow-ups before any confirmatory step (D1 closure in
    recording are exploratory, with confirmation/selection/locked aggregates reported only as
    exposed descriptives alongside raw exploration MSE (DEC-G3).
 
+## Post-audit development access
+
+Retrospective summary, separate from the metadata-only D1 inventory above.
+The branch studies used the same 791 exploration cells. Dates identify the
+study records, not exact invocation times. Paths are local under
+`results/discovery/`; linked reports identify the models and procedures.
+
+| Date | Study and access | Output directories |
+| --- | --- | --- |
+| 2026-12-15 | [D3-A](D3-A.md): 22 positive-response fits per cell and three model repeat checks | `d3-a-5c7b04b` |
+| 2026-12-15 | [D4](D4.md): all-response refits, curve audits and recorded population comparisons on both targets | `d4-positive-a316b70`, `d4-all-a316b70` |
+| 2026-12-16 | [G10](SHAPE.md): eight fixed-parameter interventions and three new fits per target | `mechanisms-a1af1e2`, `shape-{positive,all}-01f6edf` |
+| 2026-12-16 | [G11](CHORD.md): six new fits per target, plus influence checks on 790-cell subsets | `chord-{positive,all}-c3ff6ab` |
+
+These are repeated development uses, not independent samples. This backfill
+does not capture every command or operator; per-invocation logging and the
+custodian manifest remain follow-ups. The D5 baseline used synthetic inputs.
+
 *Related:* [DECISIONS.md](DECISIONS.md) (DEC-G2, DEC-G3) · [PROTOCOL.md](PROTOCOL.md) ·
 [README.md](README.md) (D1 row) · [`../LEAKAGE.md`](../LEAKAGE.md) · [`../KNOWLEDGE_FRONTIER.md`](../KNOWLEDGE_FRONTIER.md)
