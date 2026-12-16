@@ -83,8 +83,11 @@ for label, source, training in [
     specs = [s for s in compare._specs(up, probes) if s.name in probes]
     fresh = refit.fit_all(specs, cohort, out, protocol, probes)
     refs = {n: source["models"][n] for n in ("double_gaussian", "paper_equation", "manual-46")}
-    panel = dict(fresh, models={**refs, **fresh["models"]},
-                 shortlist={"manual-46": source["shortlist"]["manual-46"], **probes})
+    panel = dict(
+        fresh,
+        models={**refs, **fresh["models"]},
+        shortlist={"manual-46": source["shortlist"]["manual-46"], **probes},
+    )
     (out / "panel.json").write_text(json.dumps(panel, allow_nan=False))
     audit = curve_audit.audit(panel, *training)
     (out / "audit.json").write_text(json.dumps(audit, allow_nan=False))
