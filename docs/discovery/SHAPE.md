@@ -4,6 +4,55 @@
 were frozen at `01f6edf`. All comparisons use the same 791 exploration cells
 as [D4](D4.md). We cannot infer independent generalisation from this panel.
 
+## Periodic probes: a trade-off, not a joint improvement
+
+**Split-9 moved closer to the recorded spectrum than Manual 46 in all six
+comparisons, but lost predictive accuracy on both targets.** The paper model
+was still closer in each comparison. All three probes had lower mean held-out
+MSE than both controls on both targets. Only Round-8 had paired 95% intervals
+below zero against both controls on both targets. Full tables:
+[positive](SHAPE-positive.md) · [all](SHAPE-all.md) · [equations](shape-probes.json).
+
+| Probe | Positive MSE | All MSE | Positive Δ vs Manual 46 [95% CI] | All Δ vs Manual 46 [95% CI] |
+| --- | ---: | ---: | --- | --- |
+| Cusp-8 | 2.831670 | 1.544353 | +0.009075 [0.005185, 0.013037] | +0.005930 [0.004359, 0.007464] |
+| Round-8 | 2.830234 | 1.542084 | +0.007639 [0.003898, 0.011825] | +0.003660 [0.002263, 0.005122] |
+| Split-9 | 2.836841 | 1.542551 | +0.014246 [0.009677, 0.019115] | +0.004127 [0.002579, 0.005616] |
+
+Intervals resample paired cell errors with the D4 seed and 10,000 draws.
+At eight parameters Cusp-8 was closer to the recording than Round-8 in
+all six groupings. Their MSE difference (cusp minus rounded) was +0.001436
+[−0.002393, +0.004993] on positive and +0.002269 [+0.000991, +0.003480]
+on all responses. The abrupt change in slope helps one objective here but
+does not explain the paper model's whole advantage.
+
+| Matched RMS log distance | Positive seeds 0 / 1 / 2 | All seeds 0 / 1 / 2 |
+| --- | --- | --- |
+| Common ranks out of 39 | 36 / 34 / 37 | 34 / 34 / 35 |
+| Paper | 0.237 / 0.251 / 0.291 | 0.296 / 0.379 / 0.413 |
+| Manual 46 | 0.606 / 0.595 / 0.707 | 0.595 / 0.723 / 0.925 |
+| Cusp-8 | 0.539 / 0.576 / 0.687 | 0.493 / 0.626 / 0.713 |
+| Round-8 | 0.698 / 0.706 / 0.872 | 0.738 / 0.914 / 1.122 |
+| Split-9 | 0.454 / 0.485 / 0.584 | 0.447 / 0.569 / 0.650 |
+
+Partial ranks only. The six-model mask differs from D4's 22-model mask;
+compare within columns. All saved eigenvalues through rank 49 were finite
+despite matrix multiplication warnings. The recorded spectra and all three
+reference model spectra reproduced D4 exactly. The 4,746 new fits had no
+nonfinite, flat or out-of-band curves on the audit grid.
+
+### Are the cusps peaks?
+
+Not necessarily. At `θ = r` or `r + π`, let `s = cos(θ−r)` and let `g`
+be the derivative of the smooth exponent `a cos(θ−p) + k cos(2θ−q)`.
+The one-sided slopes give a strict peak when
+`sign(c)(h + s d) > |g|` and a trough when this quantity is below `−|g|`
+(`d = 0` for Cusp-8). In a post-hoc check, 471 positive-target Cusp-8
+cells and 515 Split-9 cells had at least one such peak. On all responses
+the counts were 422 and 511. Of 1,582 Split-9 sites on the latter target,
+757 were peaks, 155 troughs and 670 neither by this criterion. The
+coefficient alone is not a measure of biological peak sharpness.
+
 ## What the fitted peaks contribute
 
 The paper equation adds two peaks, each with its own amplitude, left and
