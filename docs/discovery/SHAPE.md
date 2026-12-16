@@ -4,6 +4,63 @@
 were frozen at `01f6edf`. All comparisons use the same 791 exploration cells
 as [D4](D4.md). We cannot infer independent generalisation from this panel.
 
+## Fixed-parameter interventions
+
+**Unequal flanks consistently helped the intact paper fit match the recording.**
+Equalising them increased spectral distance in all six comparisons. Moving
+the second peak to the antipode had a much smaller effect. Free exponents
+alone do not explain the advantage: setting both to 2 actually reduced
+distance on the prespecified masks. That finding depends on which ranks
+are included, and all seven edits increased mean held-out error on both
+targets. These are interventions on fitted curves, not refits of simpler
+models.
+
+| Edit | Positive RMS seeds 0 / 1 / 2 | All RMS seeds 0 / 1 / 2 | Positive MSE | All MSE |
+| --- | --- | --- | ---: | ---: |
+| None | 0.407 / 0.366 / 0.440 | 0.408 / 0.477 / 0.464 | 2.841174 | 1.547808 |
+| Equal flanks | 0.764 / 0.533 / 0.682 | 0.604 / 0.653 / 0.616 | 2.987690 | 1.626295 |
+| Exponents 2 | 0.301 / 0.298 / 0.272 | 0.281 / 0.262 / 0.268 | 3.099332 | 1.639835 |
+| Antipodal | 0.377 / 0.360 / 0.429 | 0.395 / 0.490 / 0.463 | 2.961700 | 1.617563 |
+| Equal flanks + exponents 2 | 0.277 / 0.278 / 0.260 | 0.286 / 0.284 / 0.283 | 3.222833 | 1.707702 |
+| Equal flanks + antipodal | 0.597 / 0.478 / 0.679 | 0.555 / 0.645 / 0.594 | 3.063496 | 1.672500 |
+| Exponents 2 + antipodal | 0.286 / 0.281 / 0.258 | 0.273 / 0.260 / 0.263 | 3.206917 | 1.706588 |
+| All three | 0.280 / 0.284 / 0.267 | 0.279 / 0.277 / 0.281 | 3.294297 | 1.753725 |
+
+For the eight-way comparison, positive-response seeds 0 and 2 retained
+39/39 ranks; seed 1 omitted rank 47. All-response seeds omitted ranks 47
+and 48. Each column uses its own mask. Only complete columns compare the
+entire window. Unequal flanks had a much smaller effect once the exponents
+were set to 2, evidence of an interaction. The fully edited model still
+has separate widths for each peak and inherits the paper fit's width
+distribution. It is not the fitted double Gaussian control.
+
+**Post-hoc sensitivity to rank selection.** Intersecting positive ranks across
+both panels, both targets and all seeds removed ranks 35, 36, 47, 48 and 49.
+Renormalising each spectrum on those 34 ranks gave:
+
+| Edit | Positive RMS seeds 0 / 1 / 2 | All RMS seeds 0 / 1 / 2 |
+| --- | --- | --- |
+| None | 0.205 / 0.251 / 0.254 | 0.296 / 0.379 / 0.399 |
+| Equal flanks | 0.263 / 0.339 / 0.348 | 0.401 / 0.475 / 0.519 |
+| Exponents 2 | 0.300 / 0.289 / 0.276 | 0.267 / 0.244 / 0.269 |
+| Antipodal | 0.205 / 0.264 / 0.268 | 0.303 / 0.401 / 0.409 |
+| Split-9 | 0.386 / 0.485 / 0.512 | 0.447 / 0.569 / 0.617 |
+| Manual 46 | 0.490 / 0.595 / 0.649 | 0.595 / 0.723 / 0.842 |
+
+The exponent result reversed on positive responses. The flank result and
+Split-9's advantage over Manual 46 persisted. A useful next test is to
+refit models with independent peak widths and a shared flank asymmetry,
+separating width flexibility from the exponent and centre-offset effects.
+The test would fail to support this explanation if tying the flank widths
+does not worsen spectral agreement after refitting.
+
+The original spectra reproduced D4 exactly in all six runs; all stored
+eigenvalues through rank 49 were finite despite matrix multiplication
+warnings. To reproduce the extra MSE columns, evaluate each array from
+`paper_ablation.variants` through `protocol.predict(ai_model, ...)` on
+the held indices given by `protocol.split_trials` for its own training
+cohort, averaging squared residuals within cells and then over cells.
+
 ## Periodic probes: a trade-off, not a joint improvement
 
 **Split-9 moved closer to the recorded spectrum than Manual 46 in all six
