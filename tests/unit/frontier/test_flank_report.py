@@ -395,7 +395,7 @@ def test_render_rejects_incomplete_or_inconsistent_inputs(mutate, match):
         render(panel, runs)
 
 
-def test_render_rejects_missing_top_level_inputs():
+def test_flank_report_rejects_missing_top_level_inputs():
     panel = _panel()
     runs = _runs()
 
