@@ -71,3 +71,42 @@ for label, training in [("positive", refit._load_exploration(dataset, Path.cwd()
         run = geometry_run.run(panel, *recording, seed=seed)
         (out / f"geometry-{seed}.json").write_text(json.dumps(run, allow_nan=False))
 ```
+
+For the paired tables and the fixed-mask check, continue with the same
+`base` and `sha`. The additional grid readout counts curves with any
+negative predicted value (no clipping, exclusion or penalty). The grammar
+complexity score counts the written expression including repeated constants;
+it is not available for the two controls.
+
+```python
+import numpy as np
+from edgar_study.frontier import compare, complexity, flank_report, geometry_report, spectra
+
+windows = []
+for label in ("positive", "all"):
+    out = base / f"chord-{label}-{sha[:7]}"
+    panel = json.loads((out / "panel.json").read_text())
+    audit = json.loads((out / "audit.json").read_text())
+    runs = [json.loads((out / f"geometry-{i}.json").read_text()) for i in range(3)]
+    report = flank_report.render(panel, runs) + "\n\n" + geometry_report.render(panel, audit, runs)
+    (out / "report.md").write_text(report)
+    grid = np.arange(7200) * (2 * np.pi / 7200)
+    for spec in compare._specs(recording[0], panel["shortlist"]):
+        row = panel["models"][spec.name]
+        values = geometry_run._evaluate(spec.model, row["fitted_params"], grid)
+        proposal = panel["shortlist"].get(spec.name)
+        score = complexity.complexity(proposal["equation"], len(spec.names)) if proposal else None
+        print(label, spec.name, score, (values.min(axis=1) < 0).sum(), values.min())
+    for run in runs:
+        models = {n: m["matched"] for n, m in run["models"].items()}
+        arrays = {
+            n: np.asarray(m["eigenvalues"][10:49], float) for n, m in dict(models, data=run["data"]).items()
+        }
+        windows.append(arrays)
+mask = np.all([np.isfinite(x) & (x > 0) for w in windows for x in w.values()], axis=0)
+print(np.arange(11, 50)[mask])
+for window in windows:
+    models = {n: x[mask] for n, x in window.items() if n != "data"}
+    result = spectra.compare_spectra(window["data"][mask], models, minimum_coverage=1)
+    print(result["rms_log_difference"])
+```
