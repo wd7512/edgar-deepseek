@@ -20,7 +20,7 @@ def _cell_mse(model, params, x, y):
     )
 
 
-def fit(spec: compare.Spec, cohort, *, starts=10, max_iter=200, seed=0) -> dict:
+def fit(spec: compare.Spec, cohort, *, starts=10, max_iter=200, seed=0, train_fn=fit_training) -> dict:
     """Fit `spec` to `cohort`'s training trials and return its held-out and training MSEs.
 
     On success the result holds the spec's kind, parameter count, parameter names,
@@ -50,7 +50,7 @@ def fit(spec: compare.Spec, cohort, *, starts=10, max_iter=200, seed=0) -> dict:
         train, held = split_trials(x)
         xt, yt, xh, yh = x[:, train], y[:, train], x[:, held], y[:, held]
         params = np.asarray(
-            fit_training(
+            train_fn(
                 spec.model,
                 spec.estimator,
                 xt,
@@ -58,10 +58,6 @@ def fit(spec: compare.Spec, cohort, *, starts=10, max_iter=200, seed=0) -> dict:
                 max_iter,
                 starts=starts,
                 seed=seed,
-                fitter="lm-bounded",
-                guard=True,
-                relative_step=True,
-                prune_after=None,
             )
         )
         if params.shape != (len(x), count):

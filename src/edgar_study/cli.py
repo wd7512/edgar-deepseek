@@ -306,6 +306,17 @@ def main():
     fitbench.add_argument("--output", type=Path, default=Path("results/fitbench"))
     fitbench.set_defaults(func=lambda args: _load("frontier.bench", "run")(args))
 
+    solvers = commands.add_parser(
+        "solver-bench", parents=[upstream], help="Compare solvers on the frozen exploration shortlist."
+    )
+    solvers.add_argument("--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy"))
+    solvers.add_argument("--output", type=Path, required=True)
+    solvers.add_argument("--solver", choices=("rust", "jax"), required=True)
+    solvers.add_argument("--cells", type=_positive_int, default=791)
+    solvers.add_argument("--repeats", type=_positive_int, default=1)
+    solvers.add_argument("--models", nargs="+", help="Subset of model IDs; defaults to all 22.")
+    solvers.set_defaults(func=lambda args: _load("frontier.solver_bench", "run")(args))
+
     ab = commands.add_parser(
         "prompt-ab", parents=[dataset, upstream], help="A/B test proposal prompts on fixed contexts."
     )
