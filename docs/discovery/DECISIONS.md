@@ -62,6 +62,7 @@
 - **Step sweep:** [Seven accepted-step caps](SOLVERS.md#accepted-step-sweep) from 5 to 200 reduced the gap to +0.000506 at 30 steps. None matched JAX on mean held-out MSE. Keep JAX as the reference.
 - **Adaptive stopping:** [Native tolerance and plateau replay](SOLVERS.md#adaptive-stopping) reduced the mean gap to +0.000283 and +0.000186 respectively. The replay is retrospective; no claim of saved iterations or equivalence.
 - **End of bounded optimization cycle:** [Patience and native evaluation](SOLVERS.md#bounded-follow-up-patience-and-native-evaluation) did not justify switching. Higher patience worsened average MSE; the Rust per-row guard was slower. Resume D5.
+- **Priority correction:** Rust as default optimizer remains the goal. Reopen D3 at the level of [LM update policy](SOLVERS.md#matching-the-optimizer-policy). Keep the quality criterion and shared reference scorer.
 - **Stop criteria:** A failed control, cohort or source mismatch, nonfinite result, or incomplete paired coverage blocks expansion. Repeat both controls and manual trial 46 under the identical protocol; a difference above `1e-5` in mean MSE for any of the three blocks expansion pending investigation. This numerical check is not a scientific effect-size threshold. Report any candidate failures rather than dropping them.
 
 ### DEC-G9 — Three exploration geometry comparisons — Accepted 2026-12-15

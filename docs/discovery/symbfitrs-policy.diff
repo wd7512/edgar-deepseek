@@ -1,0 +1,29 @@
+--- a/src/solvers/core.rs
++++ b/src/solvers/core.rs
+@@ -134 +134 @@
+-        damping.initialize(o.tau, scale);
++        damping.initialize(1e-3, 1.0);
+@@ -161 +161,7 @@
+-                free.iter().fold(false, |moved, &j| {
++                let ratio = o.step_limit.map_or(1.0, |limit| {
++                    free.iter().map(|&j| (step[j] / d[j]).abs() / (limit * (1.0 + x[j].abs()))).fold(1.0, f64::max)
++                });
++                free.iter().fold(ratio > 1.0, |moved, &j| {
++                    if ratio > 1.0 {
++                        xt[j] = x[j] + (step[j] / d[j]) / ratio;
++                    }
+@@ -197 +203 @@
+-                damping.accept(rho);
++                damping.lambda = (damping.lambda * if clipped {2.0} else {1.0/3.0}).clamp(1e-7,1e7);
+@@ -200 +206,2 @@
+-            if damping.exhausted(scale) {
++            damping.lambda *= 4.0;
++            if damping.lambda >= 1e7 {
+@@ -206 +213 @@
+-        let small_f = !(clipped && capped) && sse - sse_t <= o.ftol * sse && pred <= o.ftol * sse;
++        let small_f = sse - sse_t <= o.ftol * sse;
+@@ -226,0 +234 @@
++    let floor = (1e-9 * js.column_iter().map(|c| c.norm_squared()).fold(0.0, f64::max) + 1e-12).sqrt();
+@@ -237 +245 @@
+-        *scale = (*scale).max(if norm > 0.0 { norm } else { 1.0 });
++        *scale = norm.max(floor);

@@ -18,6 +18,8 @@ The [adaptive investigation](SOLVERS.md#adaptive-stopping) reused these
 cells for six settings and inspected cell 18820 after comparing results.
 Two patience replays and a scoring/guard audit reused the same 791
 exploration cells, including the known failure case. No independent data.
+The clipping counterfactual and four Rust prototype runs reused these cells.
+Winning starts were inspected after observing the largest residual differences.
 
 **Method guardrails for this inventory:** local manifests, wave/analysis summaries, code and tracked
 evidence only. No scoring was executed, no dataset was loaded, and no raw held-out responses were

@@ -6,6 +6,73 @@ results/runs/playground-rust` for exploratory fits in a separate workspace.
 The optimizer runs in Rust. Trial splitting, canonical model evaluation,
 the response guard and scoring still use JAX.
 
+## Matching the optimizer policy
+
+Rust as default optimizer is the goal. The following **isolated test builds**
+use EDGAR `b73b802`, the same 22 models, 791 exploration cells, 174,020
+starts and JAX selection, guard and scoring. They are not published 0.4.0.
+Dual limits mean 200 accepted steps and 201 evaluations, counting the initial
+evaluation; JAX allows 200 attempts. The 30-step runs omit the evaluation cap.
+
+| Optimizer | Held-out MSE | Δ vs JAX | Models better | Seconds |
+| --- | ---: | ---: | ---: | ---: |
+| JAX | 2.932816 | — | — | 113.21 |
+| Released Rust, dual limits | 2.933946 | +0.001130 | 5 | 42.69 |
+| Direction cap only, dual limits | 2.934239 | +0.001423 | 8 | 53.93 |
+| Combined policy, dual limits | 2.932859 | +0.000043 | 14 | 34.80 |
+| Combined, 30 steps, ftol 0.0001 | 2.933070 | +0.000254 | 10 | 29.95 |
+| Combined, 30 steps, ftol 0.0002 | 2.932932 | +0.000116 | 9 | 30.35 |
+
+Changing only JAX's cap to `jnp.clip(step, -limit, limit)` increased mean
+held-out MSE by 0.000445. Conversely, preserving the step direction in
+Rust alone hurt too. On Manual 46 the two caps changed 7,790/7,910 first
+moves by more than 1e-5 in at least one coordinate under the JAX solve.
+Only the direction-preserving move reduced training SSE on 1,346 starts;
+only coordinate clipping did so on 15. First-step success is insufficient.
+
+The combined build also replaces running maximum Jacobian column norms
+with current norms and the JAX diagonal floor, starts damping at 0.001,
+doubles it on capped acceptance, divides by three on full acceptance and
+quadruples on rejection. It tests actual relative improvement even on
+capped steps. Rust retains its factorization, float64 arithmetic, gradient
+and step tests, and can stall immediately at the damping ceiling.
+These changes were tested together; individual contributions remain open.
+
+The dual-limit paired 95% interval was [−0.000073, +0.000170]. Median
+absolute per-fit held-out drift was 0.00000024; the 99th percentile was
+0.00707. Both controls and Manual 46 still lost on average. On Manual 46
+cell 328 all starts passed the guard. JAX chose zero-based start 5 (training
+MSE 5.4168); Rust reached the same rounded loss there but chose start 3
+(5.2887 vs JAX's 5.4460), increasing held-out MSE by 0.44985. The winning
+index differed on 43/791 cells for Manual 46 and 41/791 for the paper
+control. Both sets of winners reproduced their saved parameters exactly.
+Next trace the first divergent accepted or rejected trial, comparing
+precision, Jacobians and linear solves separately. Never use held-out error
+to pick starts. Single-pass times are indicative; other local work overlapped.
+
+### Reproduction
+
+In a disposable copy of the `symbfitrs` 0.4.0 sdist, apply
+[the experimental diff](symbfitrs-policy.diff) with `git apply --unidiff-zero`
+from the unpacked root (only the hunk at original line 161 for direction
+alone). Combined `src/solvers/core.rs` SHA-256:
+`b378d7165280f156dc5ed3b0f6127dbdb82a6c536c90d04e9838cb5014c5db09`.
+This research patch overrides solver options globally; isolate it from
+production. From EDGAR, set `SRC`, `WHEELS`, `UNPACKED` and `OUT` to
+the source and fresh absolute directories, then:
+
+```sh
+uv build --wheel "$SRC" --out-dir "$WHEELS"
+uv run python -m zipfile -e "$WHEELS"/*.whl "$UNPACKED"
+PYTHONPATH="$UNPACKED" uv run edgar solver-bench --solver rust --output "$OUT"
+uv run edgar solver-report --jax results/discovery/jax-d3-1de56ff/summary.json --rust "$OUT/summary.json"
+```
+
+For the shorter runs append `--max-steps 30 --ftol 0.0001` or `0.0002`
+to the benchmark. Local `results/discovery/prototype-{directional,policy,policy-30-0.0001,policy-30-0.0002}-b73b802`
+directories include `prototype.json` with wheel hash; retain it beside
+the summary because the package version alone cannot distinguish builds.
+
 ## Bounded follow-up: patience and native evaluation
 
 With the replay threshold fixed at 0.003 and the ceiling at 30, require

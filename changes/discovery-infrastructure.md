@@ -5,3 +5,4 @@ Compare Rust accepted-step budgets without competing evaluation caps against the
 Measure native convergence tolerances and replay training plateaus separately from actual solver work.
 Support consecutive plateau checks in the training-only replay.
 Show matched grid refit differences and paired cell bootstrap intervals in chart selections, tables and CLI records.
+Record the Rust optimizer policy experiment and reproducible prototype patch.

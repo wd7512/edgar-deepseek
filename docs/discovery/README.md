@@ -7,7 +7,11 @@ Preserve historical results, account for generation attempts, separate fitting
 from evaluation and show where every displayed score came from. A better
 equation is a possible scientific outcome, not a release requirement.
 
-**Current handoff (DEC-G13): D5 viewer and playground.** The [shared CLI and
+**Current priority: Rust as default optimizer.** The [solver policy prototype](SOLVERS.md#matching-the-optimizer-policy)
+narrows the gap. Migration still requires equal or better predictive quality
+and a supported release. JAX supplies reference evaluation during this work.
+
+**D5 viewer and playground (DEC-G13).** The [shared CLI and
 editor](VIEWER.md#equation-playground) now cover fitting, export and replay.
 The recorded front has separate score sources and matched grid uncertainty. Next: mixed-run
 provenance, accessibility, comparable scientific fronts and large-run checks.
