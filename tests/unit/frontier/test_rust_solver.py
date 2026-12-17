@@ -149,6 +149,11 @@ def test_plateau_replays_accepted_steps_without_claiming_saved_work():
     np.testing.assert_array_equal(selected, ten)
     assert diag["selected_steps"] == 10 < diag["steps"]
     assert diag["early_selections"] == 1
+    twelve, _ = rust_solver.solve(*data, max_steps=12)
+    patient, info = rust_solver.solve(*data, max_steps=30, plateau=1.0, patience=3)
+    np.testing.assert_array_equal(patient, twelve)
+    assert info["selected_steps"] == 12
+    assert info["steps"] == diag["steps"]
     final, diag = rust_solver.solve(*data, max_steps=30, plateau=1e-14)
     assert diag["selected_steps"] == diag["steps"]
     np.testing.assert_allclose(final[0, 0], [-2, 3.8415927], atol=1e-4)

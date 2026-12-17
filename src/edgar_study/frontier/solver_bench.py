@@ -32,7 +32,9 @@ def select(model, fits, xt, yt):
     }
 
 
-def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None, ftol=None, plateau=None):
+def timed_fit(
+    spec, cohort, proposal, solver, repeats, *, max_steps=None, ftol=None, plateau=None, patience=1
+):
     """Include expression translation, fitting, training selection and held-out scoring in elapsed time."""
     from edgar_study.frontier import rust_expr, rust_solver
 
@@ -53,6 +55,7 @@ def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None, ftol=N
             max_steps=max_steps,
             ftol=fitting.LM_BOUNDED_TOLERANCE if ftol is None else ftol,
             plateau=plateau,
+            patience=patience,
         )
         params, guard = select(model, fitted, xt, yt)
         diagnostics.update(info | guard)
@@ -86,7 +89,7 @@ def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None, ftol=N
     return result | {"seconds": seconds, "repeat_max_abs_cell_mse": drift if repeats > 1 else None}
 
 
-def rust_settings(*, max_steps=None, ftol=None, plateau=None):
+def rust_settings(*, max_steps=None, ftol=None, plateau=None, patience=1):
     """Settings shared by deterministic exploration fits and the benchmark."""
     settings = dict(
         fitter="symbfitrs",
@@ -105,7 +108,7 @@ def rust_settings(*, max_steps=None, ftol=None, plateau=None):
     if max_steps is not None:
         settings.update(max_steps=max_steps, max_iter=max_steps, max_nfev=None)
     if plateau is not None:
-        settings.update(plateau=plateau, replay_from=10, replay_window=3)
+        settings.update(plateau=plateau, replay_from=10, replay_window=3, patience=patience)
     return settings
 
 
@@ -128,7 +131,9 @@ def run(args):
         sha, ids[: args.cells], refit._git_sha(refit._repo_root()), refit.SNAPSHOT_DEFAULT
     )
     settings.update(repeats=args.repeats, scorer="jax-float32", models=[s.name for s in specs])
-    options = dict(max_steps=args.max_steps, ftol=args.ftol, plateau=args.plateau)
+    options = dict(
+        max_steps=args.max_steps, ftol=args.ftol, plateau=args.plateau, patience=args.patience or 1
+    )
     if args.solver == "rust":
         settings.pop("tolerance")
         settings.update(rust_settings(**options))
@@ -257,6 +262,7 @@ def paired_report(reference, rust):
             diagnostics = [r["diagnostics"] for r in rust["models"].values()]
             result.update(
                 plateau=right["plateau"],
+                patience=right.get("patience", 1),
                 replay_only=True,
                 mean_selected_steps=sum(d["selected_steps"] for d in diagnostics) / statuses.total(),
                 early_selections=sum(d["early_selections"] for d in diagnostics),

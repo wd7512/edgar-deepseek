@@ -3,3 +3,4 @@ Share equation previews, saved exploration fits and replay data between a local 
 Benchmark symbfitrs 0.4.0 with deterministic work limits and enable opt-in Rust playground workspaces with reference scoring.
 Compare Rust accepted-step budgets without competing evaluation caps against the frozen JAX reference.
 Measure native convergence tolerances and replay training plateaus separately from actual solver work.
+Support consecutive plateau checks in the training-only replay.

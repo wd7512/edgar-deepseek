@@ -46,10 +46,15 @@ def test_rust_benchmark_preserves_training_split_and_returns_diagnostics():
     assert short["training_mse"] > first["training_mse"]
     adaptive = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=30, ftol=5e-4)
     assert adaptive["diagnostics"]["ftol"] == 5e-4
-    replay = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=30, plateau=0.001)
+    replay = solver_bench.timed_fit(
+        spec, (x, y), proposal, "rust", 1, max_steps=30, plateau=0.001, patience=2
+    )
+    assert replay["diagnostics"]["patience"] == 2
     json.dumps(first, allow_nan=False)
     y[:, split_trials(x)[1]] += 30
-    changed = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=30, plateau=0.001)
+    changed = solver_bench.timed_fit(
+        spec, (x, y), proposal, "rust", 1, max_steps=30, plateau=0.001, patience=2
+    )
     assert changed["fitted_params"] == replay["fitted_params"]
     assert changed["diagnostics"] == replay["diagnostics"]
     other = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1)

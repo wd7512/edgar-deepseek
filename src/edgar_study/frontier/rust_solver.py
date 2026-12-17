@@ -7,19 +7,24 @@ _MAX_JOBS_PER_CALL = 512
 _MAX_BYTES_PER_CALL = 8 * 1024 * 1024
 
 
-def _replay(result, threshold, width):
+def _replay(result, threshold, width, patience):
     losses = np.asarray(result.history_loss)
     trace = np.asarray(result.trace)
     size = result.steps + 1
     if losses.shape != (size,) or trace.shape != (size, width) or not np.isfinite(losses).all():
         raise ValueError("Incomplete accepted-step history.")
+    streak = 0
     for k in range(10, result.steps):
-        if losses[k - 3] - losses[k] <= threshold * losses[k - 3]:
+        slow = losses[k - 3] - losses[k] <= threshold * losses[k - 3]
+        streak = streak + 1 if slow else 0
+        if streak >= patience:
             return trace[k], result.steps - k
     return result.params, 0
 
 
-def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, ftol=None, plateau=None):
+def solve(
+    expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, ftol=None, plateau=None, patience=1
+):
     """Fit `expr` from every start in `starts` (starts, cells, parameters) on `(xt, yt)`.
 
     `expr` is a compiled symbfitrs model or a string expression in `theta`. Returns
@@ -44,6 +49,9 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
         max_steps = _count(max_steps, "max_steps", 1)
     if plateau is not None and (max_steps is None or max_steps < 10 or not 0 < plateau < float("inf")):
         raise ValueError("Plateau replay needs a positive finite threshold and at least ten steps.")
+    patience = _count(patience, "patience", 1)
+    if patience > 1 and (plateau is None or max_steps is None or patience + 9 > max_steps):
+        raise ValueError("Patience requires enough plateau checks within the step budget.")
     if threads is not None:
         threads = _count(threads, "threads", 1)
     xt = np.asarray(xt)
@@ -103,7 +111,7 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
                     messages[message] = messages.get(message, 0) + 1
             else:
                 if plateau is not None:
-                    row, skipped = _replay(result, plateau, n_parameters)
+                    row, skipped = _replay(result, plateau, n_parameters, patience)
                     discarded += skipped
                     early += int(skipped > 0)
                 params[start, cell] = row
@@ -126,7 +134,9 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
         "nonfinite": int(nonfinite),
     }
     if plateau is not None:
-        diagnostics.update(plateau=plateau, selected_steps=steps_total - discarded, early_selections=early)
+        diagnostics.update(
+            plateau=plateau, patience=patience, selected_steps=steps_total - discarded, early_selections=early
+        )
     return params, diagnostics
 
 

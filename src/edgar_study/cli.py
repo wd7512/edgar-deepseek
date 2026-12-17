@@ -322,6 +322,9 @@ def build_parser():
     )
     solvers.add_argument("--models", nargs="+", help="Subset of model IDs; defaults to all 22.")
     stopping = solvers.add_mutually_exclusive_group()
+    solvers.add_argument(
+        "--patience", type=_positive_int, help="Consecutive plateau checks required (default 1)."
+    )
     stopping.add_argument("--ftol", type=float, help="Rust relative convergence tolerance with --max-steps.")
     stopping.add_argument(
         "--plateau", type=float, help="Replay a three-step relative loss threshold from step 10."
@@ -480,6 +483,8 @@ def main():
             parser.error("Stopping thresholds require --max-steps and a positive finite value.")
         if args.plateau is not None and args.max_steps < 10:
             parser.error("--plateau requires at least 10 steps.")
+        if args.patience is not None and (args.plateau is None or args.patience + 9 > args.max_steps):
+            parser.error("--patience requires enough --plateau checks within --max-steps.")
     args.func(args)
 
 

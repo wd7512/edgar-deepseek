@@ -65,6 +65,10 @@ one cap on accepted updates per start. Convergence can still stop earlier.
 The [adaptive comparison](SOLVERS.md#adaptive-stopping) varies native
 `--ftol` or replays `--plateau` from step 10. Replay uses training loss
 only and reports executed and selected steps separately.
+The bounded patience follow-up fixes the cap at 30 and the three-step
+threshold at 0.003, requiring two or three consecutive qualifying checks
+from step 10, resetting after a larger gain. Compare the same 22 models
+and 791 cells, retaining the known Manual 14 failure case.
 
 #### Reproducing D3-A
 

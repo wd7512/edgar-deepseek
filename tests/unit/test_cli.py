@@ -50,6 +50,9 @@ def test_solver_step_budget_is_opt_in():
     assert parser.parse_args(args).max_steps is None
     assert parser.parse_args([*args, "--max-steps", "20"]).max_steps == 20
     assert parser.parse_args([*args, "--max-steps", "30", "--plateau", "0.001"]).plateau == 0.001
+    assert (
+        parser.parse_args([*args, "--max-steps", "30", "--plateau", "0.003", "--patience", "3"]).patience == 3
+    )
 
 
 @pytest.mark.parametrize(
