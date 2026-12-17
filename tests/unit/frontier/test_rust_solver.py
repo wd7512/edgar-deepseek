@@ -142,6 +142,18 @@ def test_max_steps_overrides_max_iter_and_converges():
     json.dumps(diagnostics, allow_nan=False)
 
 
+def test_plateau_replays_accepted_steps_without_claiming_saved_work():
+    data = _phase_data()
+    ten, _ = rust_solver.solve(*data, max_steps=10)
+    selected, diag = rust_solver.solve(*data, max_steps=30, plateau=1.0)
+    np.testing.assert_array_equal(selected, ten)
+    assert diag["selected_steps"] == 10 < diag["steps"]
+    assert diag["early_selections"] == 1
+    final, diag = rust_solver.solve(*data, max_steps=30, plateau=1e-14)
+    assert diag["selected_steps"] == diag["steps"]
+    np.testing.assert_allclose(final[0, 0], [-2, 3.8415927], atol=1e-4)
+
+
 def test_fit_tolerance_is_recorded_and_larger_values_stop_earlier():
     x, y, starts = _data()
     y += 0.1 * np.sin(3 * x)

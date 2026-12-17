@@ -44,8 +44,14 @@ def test_rust_benchmark_preserves_training_split_and_returns_diagnostics():
     assert short["diagnostics"]["steps"] <= 30
     assert short["diagnostics"]["statuses"]["max_iterations"] > 0
     assert short["training_mse"] > first["training_mse"]
+    adaptive = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=30, ftol=5e-4)
+    assert adaptive["diagnostics"]["ftol"] == 5e-4
+    replay = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=30, plateau=0.001)
     json.dumps(first, allow_nan=False)
     y[:, split_trials(x)[1]] += 30
+    changed = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=30, plateau=0.001)
+    assert changed["fitted_params"] == replay["fitted_params"]
+    assert changed["diagnostics"] == replay["diagnostics"]
     other = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1)
     assert first["fitted_params"] == other["fitted_params"]
     assert other["mse"] == pytest.approx(900)

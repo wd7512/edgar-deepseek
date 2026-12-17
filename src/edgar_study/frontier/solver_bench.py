@@ -32,7 +32,7 @@ def select(model, fits, xt, yt):
     }
 
 
-def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None):
+def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None, ftol=None, plateau=None):
     """Include expression translation, fitting, training selection and held-out scoring in elapsed time."""
     from edgar_study.frontier import rust_expr, rust_solver
 
@@ -45,7 +45,14 @@ def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None):
         own = np.asarray([estimator(x, y) for x, y in zip(xt, yt, strict=True)], dtype=np.float32)
         initial = protocol.jittered_starts(own, xt, yt, starts, seed, protocol.JITTER)
         fitted, info = rust_solver.solve(
-            expr, xt, yt, initial, max_iter=max_iter, max_steps=max_steps, ftol=fitting.LM_BOUNDED_TOLERANCE
+            expr,
+            xt,
+            yt,
+            initial,
+            max_iter=max_iter,
+            max_steps=max_steps,
+            ftol=fitting.LM_BOUNDED_TOLERANCE if ftol is None else ftol,
+            plateau=plateau,
         )
         params, guard = select(model, fitted, xt, yt)
         diagnostics.update(info | guard)
@@ -79,7 +86,7 @@ def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None):
     return result | {"seconds": seconds, "repeat_max_abs_cell_mse": drift if repeats > 1 else None}
 
 
-def rust_settings(*, max_steps=None):
+def rust_settings(*, max_steps=None, ftol=None, plateau=None):
     """Settings shared by deterministic exploration fits and the benchmark."""
     settings = dict(
         fitter="symbfitrs",
@@ -88,7 +95,7 @@ def rust_settings(*, max_steps=None):
         starts=refit.STARTS,
         max_iter=refit.MAX_ITER,
         max_nfev=refit.MAX_ITER + 1,
-        ftol=fitting.LM_BOUNDED_TOLERANCE,
+        ftol=fitting.LM_BOUNDED_TOLERANCE if ftol is None else ftol,
         max_step=0.25,
         relative_step=True,
         guard_points=fitting.GUARD_POINTS,
@@ -97,6 +104,8 @@ def rust_settings(*, max_steps=None):
     )
     if max_steps is not None:
         settings.update(max_steps=max_steps, max_iter=max_steps, max_nfev=None)
+    if plateau is not None:
+        settings.update(plateau=plateau, replay_from=10, replay_window=3)
     return settings
 
 
@@ -119,14 +128,13 @@ def run(args):
         sha, ids[: args.cells], refit._git_sha(refit._repo_root()), refit.SNAPSHOT_DEFAULT
     )
     settings.update(repeats=args.repeats, scorer="jax-float32", models=[s.name for s in specs])
+    options = dict(max_steps=args.max_steps, ftol=args.ftol, plateau=args.plateau)
     if args.solver == "rust":
         settings.pop("tolerance")
-        settings.update(rust_settings(max_steps=args.max_steps))
+        settings.update(rust_settings(**options))
 
     def fit(spec, cohort, **kwargs):
-        return timed_fit(
-            spec, cohort, candidates.get(spec.name), args.solver, args.repeats, max_steps=args.max_steps
-        )
+        return timed_fit(spec, cohort, candidates.get(spec.name), args.solver, args.repeats, **options)
 
     summary = refit.fit_all(
         specs, cohort, args.output, settings, candidates, fit_fn=fit, expected_cells=args.cells
@@ -239,7 +247,20 @@ def paired_report(reference, rust):
         speedup=float(elapsed[0].sum() / elapsed[1].sum()),
     )
     if cap is not None:
-        result.update(rust_max_steps=cap, mean_steps=steps / statuses.total(), statuses=dict(statuses))
+        result.update(
+            rust_max_steps=cap,
+            ftol=right["ftol"],
+            mean_steps=steps / statuses.total(),
+            statuses=dict(statuses),
+        )
+        if "plateau" in right:
+            diagnostics = [r["diagnostics"] for r in rust["models"].values()]
+            result.update(
+                plateau=right["plateau"],
+                replay_only=True,
+                mean_selected_steps=sum(d["selected_steps"] for d in diagnostics) / statuses.total(),
+                early_selections=sum(d["early_selections"] for d in diagnostics),
+            )
     for label, run in (("jax", reference), ("rust", rust)):
         models = run["models"].values()
         training = np.asarray([row["training_mse"] for row in models], dtype=float)

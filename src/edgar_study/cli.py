@@ -321,6 +321,11 @@ def build_parser():
         help="Cap accepted steps per Rust start, removing the evaluation cap.",
     )
     solvers.add_argument("--models", nargs="+", help="Subset of model IDs; defaults to all 22.")
+    stopping = solvers.add_mutually_exclusive_group()
+    stopping.add_argument("--ftol", type=float, help="Rust relative convergence tolerance with --max-steps.")
+    stopping.add_argument(
+        "--plateau", type=float, help="Replay a three-step relative loss threshold from step 10."
+    )
     solvers.set_defaults(func=lambda args: _load("frontier.solver_bench", "run")(args))
 
     paired = commands.add_parser("solver-report", help="Compare two matched solver-bench summaries as JSON.")
@@ -467,8 +472,14 @@ def build_parser():
 def main():
     parser = build_parser()
     args = parser.parse_args()
-    if args.command == "solver-bench" and args.max_steps is not None and args.solver != "rust":
-        parser.error("--max-steps is only allowed with --solver rust")
+    if args.command == "solver-bench":
+        if args.max_steps is not None and args.solver != "rust":
+            parser.error("--max-steps is only allowed with --solver rust")
+        threshold = args.ftol if args.ftol is not None else args.plateau
+        if threshold is not None and (args.max_steps is None or not 0 < threshold < float("inf")):
+            parser.error("Stopping thresholds require --max-steps and a positive finite value.")
+        if args.plateau is not None and args.max_steps < 10:
+            parser.error("--plateau requires at least 10 steps.")
     args.func(args)
 
 

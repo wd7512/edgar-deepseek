@@ -49,6 +49,19 @@ def test_solver_step_budget_is_opt_in():
     args = ["solver-bench", "--output", "out", "--solver", "rust"]
     assert parser.parse_args(args).max_steps is None
     assert parser.parse_args([*args, "--max-steps", "20"]).max_steps == 20
+    assert parser.parse_args([*args, "--max-steps", "30", "--plateau", "0.001"]).plateau == 0.001
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [["--ftol", "0.01"], ["--max-steps", "9", "--plateau", "0.01"], ["--max-steps", "30", "--ftol", "nan"]],
+)
+def test_reject_invalid_stopping_rules(extra, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["edgar", "solver-bench", "--solver", "rust", "--output", "out", *extra])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
+    assert "unrecognized" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("solver,steps", [("jax", "5"), ("rust", "0"), ("rust", "-1"), ("rust", "1.5")])

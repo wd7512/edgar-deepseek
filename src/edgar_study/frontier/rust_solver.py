@@ -7,7 +7,19 @@ _MAX_JOBS_PER_CALL = 512
 _MAX_BYTES_PER_CALL = 8 * 1024 * 1024
 
 
-def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, ftol=None):
+def _replay(result, threshold, width):
+    losses = np.asarray(result.history_loss)
+    trace = np.asarray(result.trace)
+    size = result.steps + 1
+    if losses.shape != (size,) or trace.shape != (size, width) or not np.isfinite(losses).all():
+        raise ValueError("Incomplete accepted-step history.")
+    for k in range(10, result.steps):
+        if losses[k - 3] - losses[k] <= threshold * losses[k - 3]:
+            return trace[k], result.steps - k
+    return result.params, 0
+
+
+def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, ftol=None, plateau=None):
     """Fit `expr` from every start in `starts` (starts, cells, parameters) on `(xt, yt)`.
 
     `expr` is a compiled symbfitrs model or a string expression in `theta`. Returns
@@ -22,13 +34,16 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
     blocks so the float64 copies symbfitrs makes of each cell's data stay bounded, and the
     per-job data passed in are views, never copies. A job that fails, or whose parameters
     or loss are non-finite, becomes a row of NaNs for the caller to score; nothing is
-    ranked, guarded or scored here.
+    ranked, guarded or scored here. Optional plateau replay selects an earlier accepted
+    iterate using training history, without reducing measured solver work.
     """
     if expr is None:
         raise ValueError("solve requires an expression.")
     max_iter = _count(max_iter, "max_iter", 0)
     if max_steps is not None:
         max_steps = _count(max_steps, "max_steps", 1)
+    if plateau is not None and (max_steps is None or max_steps < 10 or not 0 < plateau < float("inf")):
+        raise ValueError("Plateau replay needs a positive finite threshold and at least ten steps.")
     if threads is not None:
         threads = _count(threads, "threads", 1)
     xt = np.asarray(xt)
@@ -51,6 +66,7 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
     pool_threads = getattr(pool, "threads", None)
     statuses, reasons, messages = {}, {}, {}
     failures = nonfinite = nfev_total = steps_total = 0
+    discarded = early = 0
     jobs_total = n_starts * n_cells
     per_call = _jobs_per_call(xt.shape[1], jobs_total)
     for begin in range(0, jobs_total, per_call):
@@ -65,6 +81,8 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
             ftol=ftol,
             step_limit=0.25,
             progress=False,
+            trace=plateau is not None,
+            record_history=plateau is not None,
         )
         if len(results) != end - begin:
             raise RuntimeError(f"fit_many returned {len(results)} results for {end - begin} jobs.")
@@ -84,6 +102,10 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
                 if message:
                     messages[message] = messages.get(message, 0) + 1
             else:
+                if plateau is not None:
+                    row, skipped = _replay(result, plateau, n_parameters)
+                    discarded += skipped
+                    early += int(skipped > 0)
                 params[start, cell] = row
     diagnostics = {
         "cells": int(n_cells),
@@ -103,6 +125,8 @@ def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, f
         "failures": int(failures),
         "nonfinite": int(nonfinite),
     }
+    if plateau is not None:
+        diagnostics.update(plateau=plateau, selected_steps=steps_total - discarded, early_selections=early)
     return params, diagnostics
 
 
