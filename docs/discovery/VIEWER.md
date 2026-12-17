@@ -32,6 +32,7 @@ solver at launch and includes it in displayed commands. See the
 [comparison](SOLVERS.md) for the difference in budgets and scores.
 The [step sweep](SOLVERS.md#accepted-step-sweep) uses `solver-bench`;
 playground Rust trials still use the original dual limits.
+`--ftol` and `--plateau` are also benchmark-only [experiments](SOLVERS.md#adaptive-stopping).
 
 | Browser action | CLI arguments | Result |
 | --- | --- | --- |

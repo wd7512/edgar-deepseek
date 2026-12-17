@@ -19,6 +19,8 @@
   The [paired report](SOLVERS.md) checks ordered cells and model identities.
   Explicit step budgets report actual accepted updates and stop counts;
   the comparison rejects competing time or evaluation limits in this mode.
+  Optional plateau replay selects from each start's accepted iterates before
+  float32 ranking. Its diagnostics separate selected steps from executed work.
 - **Presentation:** `viewer_records` projects recorded, refit and historical
   confirmation results without changing the recorded ranking. See [D5](VIEWER.md).
 - **Search:** the policy/orchestration split and validation of weighted

@@ -62,6 +62,9 @@ this benchmark budget; default manual JAX fits retain the 100-step cap.
 For the [accepted-step sweep](SOLVERS.md#accepted-step-sweep), explicit
 `solver-bench --solver rust --max-steps K` replaces both ceilings with
 one cap on accepted updates per start. Convergence can still stop earlier.
+The [adaptive comparison](SOLVERS.md#adaptive-stopping) varies native
+`--ftol` or replays `--plateau` from step 10. Replay uses training loss
+only and reports executed and selected steps separately.
 
 #### Reproducing D3-A
 

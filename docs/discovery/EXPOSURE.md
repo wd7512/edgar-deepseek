@@ -14,6 +14,8 @@ first 64 and then all 791 exploration cells, including their held-out
 trial errors. This is another development access on the positive target.
 The [seven step budgets](SOLVERS.md#accepted-step-sweep) reused all 791
 exploration cells; comparisons across budgets are exploratory.
+The [adaptive investigation](SOLVERS.md#adaptive-stopping) reused these
+cells for six settings and inspected cell 18820 after comparing results.
 
 **Method guardrails for this inventory:** local manifests, wave/analysis summaries, code and tracked
 evidence only. No scoring was executed, no dataset was loaded, and no raw held-out responses were

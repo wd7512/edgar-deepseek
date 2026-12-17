@@ -6,6 +6,53 @@ results/runs/playground-rust` for exploratory fits in a separate workspace.
 The optimizer runs in Rust. Trial splitting, canonical model evaluation,
 the response guard and scoring still use JAX.
 
+## Adaptive stopping
+
+At `b2d575a`, six runs reused the full 22-model, 791-cell benchmark and
+the same JAX reference (2.932816 held-out MSE, 113.21 s). Each Rust run
+had a 30 accepted-step ceiling, no evaluation limit and no deadline.
+Each produced 17,402 winners without guard fallback and one failed start.
+The original 30-step run already allowed convergence at `ftol=1e-4`.
+
+**Native** changes `ftol` during fitting and can stop before step 10.
+**Replay** retains `ftol=1e-4` and records the accepted iterates. For each
+successful start, select the first step k ≥ 10 at which the loss reduction
+since k−3 is at most the threshold times training loss at k−3. Otherwise
+use the final iterate, including when the solver stopped before 10. Rank
+the resulting starts using the original training guard and SSE. Neither
+rule sees held-out trials. The table reports executed / selected steps
+per start. Replay times include **all** work, not hypothetical savings.
+
+| Rule | Threshold | Steps | Train MSE | Held-out MSE | Δ vs JAX [95% interval] | Lower MSE models | Seconds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native | 0.0002 | 14.86 / 14.86 | 2.892148 | 2.933100 | +0.000283 [−0.000096, +0.000680] | 8 | 31.78 |
+| Native | 0.0005 | 13.37 / 13.37 | 2.893326 | 2.933242 | +0.000426 [−0.000183, +0.001128] | 10 | 27.10 |
+| Native | 0.001 | 12.07 / 12.07 | 2.894953 | 2.933423 | +0.000607 [−0.000310, +0.001612] | 11 | 26.60 |
+| Replay | 0.0003 | 15.75 / 15.61 | 2.891956 | 2.933309 | +0.000493 [+0.000123, +0.000882] | 6 | 35.97 |
+| Replay | 0.001 | 15.75 / 14.54 | 2.892651 | 2.933146 | +0.000329 [−0.000155, +0.000889] | 11 | 34.71 |
+| Replay | 0.003 | 15.75 / 12.93 | 2.894196 | 2.933003 | +0.000186 [−0.000463, +0.000908] | 13 | 32.51 |
+
+The closest native result ran 3.56× faster than JAX. Replay at 0.003
+selected earlier iterates for 67,443 of 174,020 starts and improved both
+controls and Manual 46. All three replays had exactly the original
+30-step run's accepted-step totals for every model. The paired intervals
+are descriptive, using the bootstrap below; comparing these rules on the
+same exposed cells cannot establish equivalence.
+
+**Failure case:** for replay at 0.003, dropping cell 18820 reduces the
+average gap from +0.000186 to +0.000018. Keep it in the primary result.
+Manual 14 on this cell selected phase 5.697 instead of 8.812 radians
+under native 30-step fitting, nearly half a cycle away. Training MSE rose
+from 1.663 to 4.468 and held-out MSE from 1.781 to 4.688. A small recent
+improvement can coexist with a poor fit. A future test could require
+persistent slow progress before stopping, without exceptions for specific
+cells or equations. No tested rule beat the JAX mean.
+
+To reproduce, add `--max-steps 30` and exactly one of `--ftol VALUE`
+or `--plateau VALUE` to the Rust command in [Replay](#replay). Run each
+in a fresh directory. Local runs: `rust-ftol-{2e-4,5e-4,1e-3}-b2d575a`
+and `rust-plateau-{3e-4,1e-3,3e-3}-b2d575a` under `results/discovery/`.
+
 ## Accepted-step sweep
 
 At `dd54ae0` we ran seven separate Rust processes sequentially on the

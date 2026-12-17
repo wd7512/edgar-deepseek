@@ -60,6 +60,7 @@
 - **2026-12-17 review:** [0.4.0 supports all P0 requests](../SYMBFITRS_MUSE.md#040-release-check). The asymmetric paper control differs at an exact antipode. Retain JAX pending evaluator checks and matched work accounting.
 - **Benchmark outcome:** [Full exploration comparison](SOLVERS.md) with JAX evaluating both sets of fitted parameters: mean Rust minus JAX held-out MSE +0.001130, including +0.005559 for Manual 46. Rust is available for explicitly selected playground runs. Keep the JAX default; no acceptance margin for poorer scores was agreed.
 - **Step sweep:** [Seven accepted-step caps](SOLVERS.md#accepted-step-sweep) from 5 to 200 reduced the gap to +0.000506 at 30 steps. None matched JAX on mean held-out MSE. Keep JAX as the reference.
+- **Adaptive stopping:** [Native tolerance and plateau replay](SOLVERS.md#adaptive-stopping) reduced the mean gap to +0.000283 and +0.000186 respectively. The replay is retrospective; no claim of saved iterations or equivalence.
 - **Stop criteria:** A failed control, cohort or source mismatch, nonfinite result, or incomplete paired coverage blocks expansion. Repeat both controls and manual trial 46 under the identical protocol; a difference above `1e-5` in mean MSE for any of the three blocks expansion pending investigation. This numerical check is not a scientific effect-size threshold. Report any candidate failures rather than dropping them.
 
 ### DEC-G9 — Three exploration geometry comparisons — Accepted 2026-12-15
