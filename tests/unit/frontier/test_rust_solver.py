@@ -20,6 +20,15 @@ def _data():
     return xt, yt, starts
 
 
+def _phase_data():
+    theta = np.linspace(0, 2 * np.pi, 48, endpoint=False)
+    model = symbfitrs.compile("a*cos(theta-b)", variables=["theta"])
+    xt = theta.astype(np.float32)[None, :]
+    yt = (2 * np.cos(theta - 0.7)).astype(np.float32)[None, :]
+    starts = np.array([[[0.1, 3.0]]], dtype=np.float32)
+    return model, xt, yt, starts
+
+
 def _result(params, status="converged", reason="ftol", loss=0.25, nfev=3, steps=2, message=""):
     return SimpleNamespace(
         params=np.asarray(params, dtype=float),
@@ -63,6 +72,9 @@ def test_solve_recovers_synthetic_parameters():
     assert sum(diagnostics["reasons"].values()) == 4
     assert diagnostics["nfev"] > 0
     assert diagnostics["threads"] == 2
+    assert diagnostics["max_iter"] == 200
+    assert diagnostics["max_steps"] is None
+    assert diagnostics["max_nfev"] == 201
     json.dumps(diagnostics, allow_nan=False)
     np.testing.assert_array_equal(xt, xt0)
     np.testing.assert_array_equal(yt, yt0)
@@ -94,6 +106,40 @@ def test_solve_one_step_budget_limits_work_and_displacement():
     assert diagnostics["steps"] <= 4
     assert diagnostics["nfev"] <= 8
     assert np.all(abs(params - starts) <= 0.25 * (1 + abs(starts)))
+
+
+def test_max_steps_counts_accepted_steps_despite_rejections():
+    model, xt, yt, starts = _phase_data()
+    legacy_params, legacy = rust_solver.solve(model, xt, yt, starts, max_iter=5, threads=1)
+    np.testing.assert_allclose(legacy_params[0, 0], [-0.175, 2.0], atol=1e-4)
+    assert legacy["max_iter"] == 5
+    assert legacy["max_steps"] is None
+    assert legacy["max_nfev"] == 6
+    assert legacy["steps"] == 1
+    assert legacy["nfev"] == 6
+    assert legacy["statuses"] == {"max_nfev": 1}
+    params, diagnostics = rust_solver.solve(model, xt, yt, starts, max_steps=5, threads=1)
+    np.testing.assert_allclose(params[0, 0], [-0.01327322, 2.25915241], atol=1e-4)
+    assert diagnostics["max_steps"] == 5
+    assert diagnostics["max_nfev"] is None
+    assert diagnostics["steps"] == 5
+    assert diagnostics["nfev"] == 11
+    assert diagnostics["nfev"] > diagnostics["steps"] + 1
+    assert diagnostics["statuses"] == {"max_iterations": 1}
+    json.dumps(diagnostics, allow_nan=False)
+
+
+def test_max_steps_overrides_max_iter_and_converges():
+    model, xt, yt, starts = _phase_data()
+    params, diagnostics = rust_solver.solve(model, xt, yt, starts, max_iter=1, max_steps=200, threads=1)
+    np.testing.assert_allclose(params[0, 0], [-2.0, 3.8415927], atol=1e-4)
+    assert diagnostics["steps"] == 18
+    assert diagnostics["nfev"] == 25
+    assert diagnostics["nfev"] > diagnostics["steps"] + 1
+    assert diagnostics["statuses"] == {"converged": 1}
+    assert diagnostics["max_steps"] == 200
+    assert diagnostics["max_nfev"] is None
+    json.dumps(diagnostics, allow_nan=False)
 
 
 def test_fit_tolerance_is_recorded_and_larger_values_stop_earlier():
@@ -194,6 +240,11 @@ def test_empty_starts_and_cells_return_empty_parameters():
         (np.empty((2, 4)), np.empty((3, 4)), np.empty((1, 2, 2)), {}),
         (np.empty(4), np.empty(4), np.empty((1, 1, 2)), {}),
         (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"max_iter": -1}),
+        (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"max_steps": 0}),
+        (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"max_steps": -1}),
+        (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"max_steps": 1.5}),
+        (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"max_steps": True}),
+        (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"max_steps": "5"}),
         (np.empty((1, 4)), np.empty((1, 4)), np.empty((1, 1, 2)), {"threads": 0}),
     ],
 )

@@ -117,7 +117,7 @@ def run_baseline(args):
     print(f"Wrote {target / 'baseline.json'} and {target / 'splits.npz'}")
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -314,6 +314,12 @@ def main():
     solvers.add_argument("--solver", choices=("rust", "jax"), required=True)
     solvers.add_argument("--cells", type=_positive_int, default=791)
     solvers.add_argument("--repeats", type=_positive_int, default=1)
+    solvers.add_argument(
+        "--max-steps",
+        type=_positive_int,
+        default=None,
+        help="Cap accepted steps per Rust start, removing the evaluation cap.",
+    )
     solvers.add_argument("--models", nargs="+", help="Subset of model IDs; defaults to all 22.")
     solvers.set_defaults(func=lambda args: _load("frontier.solver_bench", "run")(args))
 
@@ -455,7 +461,14 @@ def main():
     report.add_argument("--run", type=Path, required=True)
     report.set_defaults(func=lambda args: _load("report", "report")(args))
 
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
+    if args.command == "solver-bench" and args.max_steps is not None and args.solver != "rust":
+        parser.error("--max-steps is only allowed with --solver rust")
     args.func(args)
 
 

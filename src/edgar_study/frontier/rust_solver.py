@@ -7,7 +7,7 @@ _MAX_JOBS_PER_CALL = 512
 _MAX_BYTES_PER_CALL = 8 * 1024 * 1024
 
 
-def solve(expr, xt, yt, starts, *, max_iter=200, threads=None, ftol=None):
+def solve(expr, xt, yt, starts, *, max_iter=200, max_steps=None, threads=None, ftol=None):
     """Fit `expr` from every start in `starts` (starts, cells, parameters) on `(xt, yt)`.
 
     `expr` is a compiled symbfitrs model or a string expression in `theta`. Returns
@@ -16,14 +16,19 @@ def solve(expr, xt, yt, starts, *, max_iter=200, threads=None, ftol=None):
     `diagnostics` is a JSON-safe summary of the aggregate statuses, reasons, evaluation
     counts and failures. Every start of every cell is its own job, fitted with no deadline,
     at most `max_iter` accepted steps and `max_iter + 1` evaluations, a relative step limit
-    of 0.25 and no parameter boxes. Jobs run in blocks so the float64 copies symbfitrs makes
-    of each cell's data stay bounded, and the per-job data passed in are views, never copies.
-    A job that fails, or whose parameters or loss are non-finite, becomes a row of NaNs for
-    the caller to score; nothing is ranked, guarded or scored here.
+    of 0.25 and no parameter boxes. A positive `max_steps` overrides `max_iter`: each job
+    then stops after that many accepted steps with no evaluation cap, so rejected trials
+    do not consume the budget, and diagnostics report `max_nfev` as None. Jobs run in
+    blocks so the float64 copies symbfitrs makes of each cell's data stay bounded, and the
+    per-job data passed in are views, never copies. A job that fails, or whose parameters
+    or loss are non-finite, becomes a row of NaNs for the caller to score; nothing is
+    ranked, guarded or scored here.
     """
     if expr is None:
         raise ValueError("solve requires an expression.")
     max_iter = _count(max_iter, "max_iter", 0)
+    if max_steps is not None:
+        max_steps = _count(max_steps, "max_steps", 1)
     if threads is not None:
         threads = _count(threads, "threads", 1)
     xt = np.asarray(xt)
@@ -54,8 +59,9 @@ def solve(expr, xt, yt, starts, *, max_iter=200, threads=None, ftol=None):
             _jobs(expr, xt, yt, starts, begin, end, n_cells),
             variables=_variables(expr),
             budget_ms=None,
-            max_iterations=max_iter,
-            max_nfev=max_iter + 1,
+            max_iterations=max_iter if max_steps is None else None,
+            max_nfev=max_iter + 1 if max_steps is None else None,
+            max_steps=max_steps,
             ftol=ftol,
             step_limit=0.25,
             progress=False,
@@ -84,7 +90,9 @@ def solve(expr, xt, yt, starts, *, max_iter=200, threads=None, ftol=None):
         "starts": int(n_starts),
         "parameters": int(n_parameters),
         "jobs": int(jobs_total),
-        "max_iter": int(max_iter),
+        "max_iter": max_steps if max_steps is not None else max_iter,
+        "max_steps": int(max_steps) if max_steps is not None else None,
+        "max_nfev": int(max_iter + 1) if max_steps is None else None,
         "ftol": ftol,
         "threads": int(pool_threads) if pool_threads is not None else threads,
         "statuses": {key: statuses[key] for key in sorted(statuses)},

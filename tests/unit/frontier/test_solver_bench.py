@@ -40,6 +40,10 @@ def test_rust_benchmark_preserves_training_split_and_returns_diagnostics():
     assert first["seconds"][0] > 0 and len(first["seconds"]) == 2
     assert first["repeat_max_abs_cell_mse"] == 0
     assert first["diagnostics"]["guard_fallback_cells"] == 0
+    short = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1, max_steps=1)
+    assert short["diagnostics"]["steps"] <= 30
+    assert short["diagnostics"]["statuses"]["max_iterations"] > 0
+    assert short["training_mse"] > first["training_mse"]
     json.dumps(first, allow_nan=False)
     y[:, split_trials(x)[1]] += 30
     other = solver_bench.timed_fit(spec, (x, y), proposal, "rust", 1)
@@ -57,7 +61,7 @@ def test_solver_report_pairs_cells_and_refuses_changed_or_incomplete_runs():
             protocol=settings,
             shortlist={},
             models={
-                key: dict(parameter_names=["a"], cell_mse=values, seconds=[seconds])
+                key: dict(parameter_names=["a"], cell_mse=values, seconds=[seconds], training_mse=values[0])
                 for key, values in zip(settings["models"], errors, strict=True)
             },
         )
@@ -69,6 +73,20 @@ def test_solver_report_pairs_cells_and_refuses_changed_or_incomplete_runs():
     assert report["models"]["first"]["delta_mse"] == 1
     assert report["models"]["second"]["delta_mse"] == -1
     assert report["average"]["ci95"] == [0, 0]
+    alt["protocol"].update(solver_bench.rust_settings(max_steps=5))
+    assert alt["protocol"]["max_nfev"] is None
+    for row in alt["models"].values():
+        row["diagnostics"] = dict(jobs=20, steps=80, statuses={"converged": 10, "max_iterations": 10})
+    result = solver_bench.paired_report(ref, alt)
+    assert result["rust_max_steps"] == 5
+    assert result["mean_steps"] == 4
+    assert result["rust_training_mse"] == 1.5
+    assert result["rust_held_mse"] == 2
+    assert result["statuses"] == {"converged": 20, "max_iterations": 20}
+    alt["protocol"]["max_nfev"] = 6
+    with pytest.raises(ValueError, match="budget"):
+        solver_bench.paired_report(ref, alt)
+    alt["protocol"]["max_nfev"] = None
     alt["protocol"]["cell_ids"] = [87, 42]
     with pytest.raises(ValueError, match="cell_ids"):
         solver_bench.paired_report(ref, alt)

@@ -2,6 +2,7 @@
 
 import json
 import time
+from collections import Counter
 
 import jax.numpy as jnp
 import numpy as np
@@ -31,7 +32,7 @@ def select(model, fits, xt, yt):
     }
 
 
-def timed_fit(spec, cohort, proposal, solver, repeats):
+def timed_fit(spec, cohort, proposal, solver, repeats, *, max_steps=None):
     """Include expression translation, fitting, training selection and held-out scoring in elapsed time."""
     from edgar_study.frontier import rust_expr, rust_solver
 
@@ -44,7 +45,7 @@ def timed_fit(spec, cohort, proposal, solver, repeats):
         own = np.asarray([estimator(x, y) for x, y in zip(xt, yt, strict=True)], dtype=np.float32)
         initial = protocol.jittered_starts(own, xt, yt, starts, seed, protocol.JITTER)
         fitted, info = rust_solver.solve(
-            expr, xt, yt, initial, max_iter=max_iter, ftol=fitting.LM_BOUNDED_TOLERANCE
+            expr, xt, yt, initial, max_iter=max_iter, max_steps=max_steps, ftol=fitting.LM_BOUNDED_TOLERANCE
         )
         params, guard = select(model, fitted, xt, yt)
         diagnostics.update(info | guard)
@@ -52,6 +53,8 @@ def timed_fit(spec, cohort, proposal, solver, repeats):
 
     if solver not in ("rust", "jax") or repeats < 1:
         raise ValueError("Expected rust or jax and at least one repeat.")
+    if solver == "jax" and max_steps is not None:
+        raise ValueError("Accepted-step limits require Rust.")
     seconds = []
     result = {}
     drift = 0.0
@@ -76,9 +79,9 @@ def timed_fit(spec, cohort, proposal, solver, repeats):
     return result | {"seconds": seconds, "repeat_max_abs_cell_mse": drift if repeats > 1 else None}
 
 
-def rust_settings():
+def rust_settings(*, max_steps=None):
     """Settings shared by deterministic exploration fits and the benchmark."""
-    return dict(
+    settings = dict(
         fitter="symbfitrs",
         version=symbfitrs.__version__,
         budget_ms=None,
@@ -92,6 +95,9 @@ def rust_settings():
         guarded=True,
         scorer="jax-float32",
     )
+    if max_steps is not None:
+        settings.update(max_steps=max_steps, max_iter=max_steps, max_nfev=None)
+    return settings
 
 
 def run(args):
@@ -115,10 +121,12 @@ def run(args):
     settings.update(repeats=args.repeats, scorer="jax-float32", models=[s.name for s in specs])
     if args.solver == "rust":
         settings.pop("tolerance")
-        settings.update(rust_settings())
+        settings.update(rust_settings(max_steps=args.max_steps))
 
     def fit(spec, cohort, **kwargs):
-        return timed_fit(spec, cohort, candidates.get(spec.name), args.solver, args.repeats)
+        return timed_fit(
+            spec, cohort, candidates.get(spec.name), args.solver, args.repeats, max_steps=args.max_steps
+        )
 
     summary = refit.fit_all(
         specs, cohort, args.output, settings, candidates, fit_fn=fit, expected_cells=args.cells
@@ -134,6 +142,19 @@ def paired_report(reference, rust):
     left, right = reference["protocol"], rust["protocol"]
     if left["fitter"] != "lm-bounded" or right["fitter"] != "symbfitrs":
         raise ValueError("Expected JAX and Rust results in that order.")
+    cap = right.get("max_steps")
+    if cap is None:
+        if left["max_iter"] != right["max_iter"]:
+            raise ValueError("Unmatched solver protocol: max_iter")
+    elif (
+        type(cap) is not int
+        or cap < 1
+        or right["max_iter"] != cap
+        or left["max_iter"] != refit.MAX_ITER
+        or right["max_nfev"] is not None
+        or right["budget_ms"] is not None
+    ):
+        raise ValueError("Invalid accepted-step budget.")
     for field in (
         "cohort",
         "cells",
@@ -146,7 +167,6 @@ def paired_report(reference, rust):
         "jitter",
         "seed",
         "starts",
-        "max_iter",
         "max_step",
         "relative_step",
         "guarded",
@@ -170,6 +190,8 @@ def paired_report(reference, rust):
     if not names or any(list(run["models"]) != names for run in (reference, rust)):
         raise ValueError("Model run incomplete or out of order.")
     deltas = []
+    statuses = Counter()
+    steps = 0
     elapsed = np.zeros((2, left["repeats"]))
     for name in names:
         rows = [run["models"][name] for run in (reference, rust)]
@@ -183,6 +205,19 @@ def paired_report(reference, rust):
             raise ValueError(f"{name}: invalid per-cell losses.")
         elapsed += times
         deltas.append(errors[1] - errors[0])
+        if cap is not None:
+            diag = rows[1]["diagnostics"]
+            jobs = n * right["starts"]
+            if (
+                diag["jobs"] != jobs
+                or sum(diag["statuses"].values()) != jobs
+                or not 0 <= diag["steps"] <= cap * jobs
+                or diag["statuses"].get("max_nfev")
+                or diag["statuses"].get("deadline")
+            ):
+                raise ValueError(f"{name}: inconsistent step diagnostics.")
+            statuses.update(diag["statuses"])
+            steps += diag["steps"]
     differences = np.vstack([*deltas, np.mean(deltas, axis=0)])
     rng = np.random.default_rng(0)
     draws = np.empty((len(differences), 10000))
@@ -194,7 +229,7 @@ def paired_report(reference, rust):
         dict(delta_mse=float(d.mean()), ci95=ci.tolist(), lower_mse_cells=int((d < 0).sum()))
         for d, ci in zip(differences, intervals, strict=True)
     ]
-    return dict(
+    result = dict(
         cells=n,
         direction="rust minus jax",
         models=dict(zip(names, records[:-1], strict=True)),
@@ -203,6 +238,16 @@ def paired_report(reference, rust):
         rust_seconds=elapsed[1].tolist(),
         speedup=float(elapsed[0].sum() / elapsed[1].sum()),
     )
+    if cap is not None:
+        result.update(rust_max_steps=cap, mean_steps=steps / statuses.total(), statuses=dict(statuses))
+    for label, run in (("jax", reference), ("rust", rust)):
+        models = run["models"].values()
+        training = np.asarray([row["training_mse"] for row in models], dtype=float)
+        if training.shape != (len(names),) or not np.isfinite(training).all() or np.any(training < 0):
+            raise ValueError(f"{label}: invalid training losses.")
+        result[f"{label}_training_mse"] = float(training.mean())
+        result[f"{label}_held_mse"] = float(np.mean([row["cell_mse"] for row in models]))
+    return result
 
 
 def report(args):
