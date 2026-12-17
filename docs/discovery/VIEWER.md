@@ -26,6 +26,11 @@ Start `uv run edgar frontier-playground serve` in the repository root.
 For each action below use `uv run edgar frontier-playground` followed
 by the indicated arguments. Use the same `--output DIR` throughout.
 
+The experimental `--solver rust` option applies to both `serve` and
+`fit`. Use a separate `--output` for Rust trials. The server fixes the
+solver at launch and includes it in displayed commands. See the
+[comparison](SOLVERS.md) for the difference in budgets and scores.
+
 | Browser action | CLI arguments | Result |
 | --- | --- | --- |
 | Preview | `preview --equation 'a*cos(theta)' --initial '{"a":1}'` | Initial curve over 0–2π, parameter count and complexity; no dataset or journal write |

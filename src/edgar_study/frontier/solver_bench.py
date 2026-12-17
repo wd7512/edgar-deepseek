@@ -1,5 +1,6 @@
 """Time a solver on D3 exploration data with the same float32 reference scoring."""
 
+import json
 import time
 
 import jax.numpy as jnp
@@ -126,3 +127,85 @@ def run(args):
     if errors:
         raise SystemExit(f"Solver failures: {errors}")
     print(args.output / "summary.json")
+
+
+def paired_report(reference, rust):
+    """Bootstrap paired cells, keeping the same resample across every model."""
+    left, right = reference["protocol"], rust["protocol"]
+    if left["fitter"] != "lm-bounded" or right["fitter"] != "symbfitrs":
+        raise ValueError("Expected JAX and Rust results in that order.")
+    for field in (
+        "cohort",
+        "cells",
+        "cell_ids",
+        "dataset_sha256",
+        "dataset_protocol",
+        "discovery_partition_seed",
+        "trial_seed",
+        "protocol",
+        "jitter",
+        "seed",
+        "starts",
+        "max_iter",
+        "max_step",
+        "relative_step",
+        "guarded",
+        "guard_points",
+        "models",
+        "repeats",
+        "scorer",
+    ):
+        if field not in left or left[field] != right.get(field):
+            raise ValueError(f"Unmatched solver protocol: {field}")
+    names, n = left["models"], left["cells"]
+    if (
+        left["cohort"] != "exploration"
+        or n < 1
+        or len(set(left["cell_ids"])) != n
+        or len(left["cell_ids"]) != n
+    ):
+        raise ValueError("Expected unique paired exploration cells.")
+    if reference["shortlist"] != rust["shortlist"]:
+        raise ValueError("Shortlists differ.")
+    if not names or any(list(run["models"]) != names for run in (reference, rust)):
+        raise ValueError("Model run incomplete or out of order.")
+    deltas = []
+    elapsed = np.zeros((2, left["repeats"]))
+    for name in names:
+        rows = [run["models"][name] for run in (reference, rust)]
+        if any("error" in row for row in rows) or rows[0]["parameter_names"] != rows[1]["parameter_names"]:
+            raise ValueError(f"{name}: failed fit or parameter mismatch.")
+        times = np.array([r["seconds"] for r in rows], dtype=float)
+        errors = np.array([r["cell_mse"] for r in rows], dtype=float)
+        if times.shape != elapsed.shape or not np.isfinite(times).all() or np.any(times <= 0):
+            raise ValueError(f"{name}: invalid timing.")
+        if errors.shape != (2, n) or not np.isfinite(errors).all() or np.any(errors < 0):
+            raise ValueError(f"{name}: invalid per-cell losses.")
+        elapsed += times
+        deltas.append(errors[1] - errors[0])
+    differences = np.vstack([*deltas, np.mean(deltas, axis=0)])
+    rng = np.random.default_rng(0)
+    draws = np.empty((len(differences), 10000))
+    for start in range(0, 10000, 250):
+        indices = rng.integers(0, n, (250, n))
+        draws[:, start : start + 250] = differences[:, indices].mean(axis=2)
+    intervals = np.percentile(draws, [2.5, 97.5], axis=1).T
+    records = [
+        dict(delta_mse=float(d.mean()), ci95=ci.tolist(), lower_mse_cells=int((d < 0).sum()))
+        for d, ci in zip(differences, intervals, strict=True)
+    ]
+    return dict(
+        cells=n,
+        direction="rust minus jax",
+        models=dict(zip(names, records[:-1], strict=True)),
+        average=records[-1],
+        jax_seconds=elapsed[0].tolist(),
+        rust_seconds=elapsed[1].tolist(),
+        speedup=float(elapsed[0].sum() / elapsed[1].sum()),
+    )
+
+
+def report(args):
+    """Print paired solver metrics without opening the recording."""
+    result = paired_report(json.loads(args.jax.read_text()), json.loads(args.rust.read_text()))
+    print(json.dumps(result, allow_nan=False))

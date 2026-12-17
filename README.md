@@ -101,6 +101,17 @@ the snapshot from a journal, use `uv run edgar frontier-manual --journal DIR/tri
 The [command map](docs/discovery/VIEWER.md#equation-playground) describes
 the score sources. The historical manual run below stays separate.
 
+To try the faster experimental Rust optimizer, use a fresh workspace:
+
+```bash
+uv run edgar frontier-playground --solver rust --output results/runs/playground-rust
+uv run edgar frontier-playground fit --solver rust --output results/runs/playground-rust --equation 'b+a*cos(theta)' --initial '{"b":0.4,"a":1}'
+```
+
+Both clients retain JAX scoring and refuse to mix solvers in one journal.
+JAX remains the default because Rust had slightly higher average held-out
+MSE in the [paired benchmark](docs/discovery/SOLVERS.md).
+
 ### Manually tested equations
 
 Rebuild the run from the tracked journal (no dataset needed), then include it on the overview and in **View all**:

@@ -54,9 +54,11 @@ recording and shortlist, with no adjustment for selection or multiplicity.
 Repeat the two references and M46 for the DEC-G8 reproducibility check.
 Historical scores remain separate; this is not the full candidate front.
 
-Track the [11 `symbfitrs` requests](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements)
-as a follow-up to D3-A. Record the tested package version, stopping rules and
-constraints before running a separate comparison on the same shortlist and controls.
+The [solver comparison](SOLVERS.md) uses `symbfitrs` 0.4.0 without a
+deadline. It keeps the D3-A estimators, starts, split, scoring and guard.
+Rust has a 200 accepted-step and 201 evaluation ceiling and `ftol=1e-4`.
+These stopping rules differ from JAX. Playground `--solver rust` uses
+this benchmark budget; default manual JAX fits retain the 100-step cap.
 
 #### Reproducing D3-A
 

@@ -4,7 +4,7 @@ import jax.numpy as jnp
 import numpy as np
 import pytest
 
-from edgar_study.frontier import benchmark, compare, solver_bench
+from edgar_study.frontier import benchmark, compare, refit, solver_bench
 from edgar_study.frontier.protocol import split_trials
 
 
@@ -46,3 +46,33 @@ def test_rust_benchmark_preserves_training_split_and_returns_diagnostics():
     assert first["fitted_params"] == other["fitted_params"]
     assert other["mse"] == pytest.approx(900)
     assert "error" not in benchmark.fit(spec, (x, y), starts=1)
+
+
+def test_solver_report_pairs_cells_and_refuses_changed_or_incomplete_runs():
+    protocol = refit._protocol("synthetic", [42, 87], "trial", "snapshot")
+    protocol.update(models=["first", "second"], repeats=1, scorer="jax-float32")
+
+    def summary(settings, seconds, errors):
+        return dict(
+            protocol=settings,
+            shortlist={},
+            models={
+                key: dict(parameter_names=["a"], cell_mse=values, seconds=[seconds])
+                for key, values in zip(settings["models"], errors, strict=True)
+            },
+        )
+
+    ref = summary(protocol, 6, [[1, 2], [2, 3]])
+    alt = summary(protocol | solver_bench.rust_settings(), 2, [[2, 3], [1, 2]])
+    report = solver_bench.paired_report(ref, alt)
+    assert report["speedup"] == pytest.approx(3)
+    assert report["models"]["first"]["delta_mse"] == 1
+    assert report["models"]["second"]["delta_mse"] == -1
+    assert report["average"]["ci95"] == [0, 0]
+    alt["protocol"]["cell_ids"] = [87, 42]
+    with pytest.raises(ValueError, match="cell_ids"):
+        solver_bench.paired_report(ref, alt)
+    alt["protocol"]["cell_ids"] = [42, 87]
+    del alt["models"]["first"]
+    with pytest.raises(ValueError, match="incomplete"):
+        solver_bench.paired_report(ref, alt)

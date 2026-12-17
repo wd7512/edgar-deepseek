@@ -1,7 +1,7 @@
 # symbfitrs and Muse in the knowledge frontier
 
 The knowledge-frontier search now fits its equations with
-[symbfitrs](https://github.com/wd7512/symbfitrs) 0.3.4 and can propose with Meta's
+[symbfitrs](https://github.com/wd7512/symbfitrs) 0.4.0 and can propose with Meta's
 `muse-ember-1.1` through the Muse API. The EDGAR discovery loop keeps its JAX fitter because
 upstream programs are arbitrary Python callables, not expressions; the frontier is where every
 candidate is a symbolic expression, which is exactly what symbfitrs compiles.
@@ -49,7 +49,7 @@ On 15 December 2026 we filed 11 issues with the `symbfitrs` developers.
 
 Checked the [tagged changelog](https://github.com/wd7512/symbfitrs/blob/v0.4.0/CHANGELOG.md),
 issue states and published Python package on 2026-12-17. The project still
-pins 0.3.4. `uv run --with symbfitrs==0.4.0 pytest tests/unit/frontier/test_symbfit.py`
+pinned 0.3.4 at the time. `uv run --with symbfitrs==0.4.0 pytest tests/unit/frontier/test_symbfit.py`
 passed all three wrapper tests. Additional synthetic probes used the same
 temporary override, without the recording.
 
@@ -86,9 +86,10 @@ absolute differences of 6.83e-7 and 7.24e-6. At the four exact locations,
 these rose to **0.00692 and 0.0618**. The largest prediction gap was at the
 second antipode, where the signed distance switches sides and widths differ.
 
-Keep JAX as reference. Resolve boundary conventions and test clipping and
-precision before comparing repeatability, failures, paired held-out errors
-and runtime on the [frozen shortlist](discovery/PROTOCOL.md#d3-a-frozen-shortlist-pilot).
+The project subsequently pinned 0.4.0 in `c015939`. The [paired solver
+benchmark](discovery/SOLVERS.md) uses JAX to score both optimizers so that
+the boundary convention is shared at selection and evaluation. The historical
+time-budgeted frontier adapter above remains a separate protocol.
 
 ## Muse
 

@@ -317,6 +317,11 @@ def main():
     solvers.add_argument("--models", nargs="+", help="Subset of model IDs; defaults to all 22.")
     solvers.set_defaults(func=lambda args: _load("frontier.solver_bench", "run")(args))
 
+    paired = commands.add_parser("solver-report", help="Compare two matched solver-bench summaries as JSON.")
+    paired.add_argument("--jax", type=Path, required=True)
+    paired.add_argument("--rust", type=Path, required=True)
+    paired.set_defaults(func=lambda args: _load("frontier.solver_bench", "report")(args))
+
     ab = commands.add_parser(
         "prompt-ab", parents=[dataset, upstream], help="A/B test proposal prompts on fixed contexts."
     )

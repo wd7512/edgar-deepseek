@@ -2,7 +2,7 @@
 
 [Delivery board](README.md) · [Scientific protocol](PROTOCOL.md) · [Decision log](DECISIONS.md)
 
-## Implementation checkpoint — 2026-12-16
+## Implementation checkpoint — 2026-12-17
 
 - **Runner:** exploration-only termination, price checks and durable request
   accounting are implemented. The live smoke remains blocked by missing pricing.
@@ -13,10 +13,12 @@
   supplies the alternate response target. `curve_audit.py`, `geometry_run.py`
   and the report modules consume saved fits. The D3/D4 panels are separate
   artifacts, not automatically linked evaluations in every legacy wave.
-- **Presentation:** `frontier/viewer.py` still combines projection, HTML and
-  interaction. Next extract the read-only mapping from wave and optional
-  chart records to labelled values. Keep legacy ranking intact; missing
-  provenance must stay visible. See [D5](VIEWER.md).
+- **Solvers:** `rust_expr` translates the controls and canonical proposals;
+  `rust_solver` runs one deterministic job per cell and start. `solver_bench`
+  feeds these fits into the same float32 scoring path as the JAX reference.
+  The [paired report](SOLVERS.md) checks ordered cells and model identities.
+- **Presentation:** `viewer_records` projects recorded, refit and historical
+  confirmation results without changing the recorded ranking. See [D5](VIEWER.md).
 - **Search:** the policy/orchestration split and validation of weighted
   sampling probabilities remain open. Request accounting does not establish
   that two search strategies received comparable opportunities.
