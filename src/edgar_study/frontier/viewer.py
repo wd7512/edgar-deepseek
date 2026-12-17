@@ -1171,7 +1171,7 @@ def _pareto_figure(wave, charts=None, theme="dark"):
 
 
 CHART_SCRIPT = """
-const {traces, grid, range, references, colors, parameter_sets} = JSON.parse(document.querySelector('#data').textContent);
+const {traces, grid, range, references, colors, parameter_sets, records} = JSON.parse(document.querySelector('#data').textContent);
 const svg = document.querySelector('#pareto');
 const rows = Array.from(document.querySelectorAll('.fit'));
 const dots = new Map(), hidden = new Set();
@@ -1207,6 +1207,12 @@ function update() {
     }
     const score = item?.label || dots.get(selected)?.getAttribute('aria-label');
     if (score) formula.prepend(score);
+    const record = records.find(r => r.equation === selected);
+    if (record) {
+      const strip = document.createElement('div');
+      strip.textContent = record.score_detail;
+      formula.append(strip);
+    }
     if (!item?.curves) formula.append(' · No saved neuron curves');
   } else formula.textContent = 'Select a frontier point or a row to compare fits.';
   document.querySelector('#clear').hidden = !selected;
@@ -1507,10 +1513,33 @@ def chart_data(wave, charts=None, *, snapshot="", theme="dark", step=None):
         step = min(len(episodes), max(step, 0))
         wave = wave | {"episodes": episodes[:step]}
     figure = _pareto_figure(wave, charts, theme)
+    for record in figure["records"]:
+        recorded = "recorded (refit-source)" if record["recorded_source"] == "refit-source" else "recorded"
+        record["score_detail"] = (
+            f"{recorded} {_score(record['recorded_mse'])} · refit {_score(record['refit_mse'])} · "
+            f"confirmed {_score(record['confirmation_mse'])} · Δ refit − recorded {_signed(record['refit_delta'])} "
+            f"(protocol diagnostic) · Grid refit − double Gaussian, 95% paired cell bootstrap: {_interval(record)}"
+        )
     return figure | {
         "grid": _matched_grid(figure, charts) or {"rows": []},
         "provenance": provenance_record(wave, charts, snapshot=snapshot, step=step),
     }
+
+
+def _score(value):
+    return "—" if value is None else f"{value:.4f}"
+
+
+def _signed(value):
+    return "—" if value is None else f"{value:+.4f}"
+
+
+def _interval(record):
+    contrast = record["vs_double_gaussian"]
+    if contrast is None:
+        return "—"
+    low, high = contrast["ci95"]
+    return f"{_signed(contrast['delta_mse'])} [{_signed(low)}, {_signed(high)}] · {contrast['cells']} cells"
 
 
 def _score_table(records):
@@ -1519,7 +1548,7 @@ def _score_table(records):
         mse = record["recorded_mse"]
         source = " (refit-source)" if record["recorded_source"] == "refit-source" else ""
         refit = record["refit_mse"]
-        delta = "—" if refit is None else f"{refit - mse:+.4f}"
+        delta = _signed(record["refit_delta"])
         confirmed = record["confirmation_mse"]
         outcome = record["confirmation_outcome"]
         if record["confirmation_status"] != "recorded":
@@ -1530,6 +1559,7 @@ def _score_table(records):
             f"recorded{source} {mse:.4f}",
             "—" if refit is None else f"{refit:.4f}",
             delta,
+            _interval(record),
             "—" if confirmed is None else f"{confirmed:.4f}",
             outcome or "—",
         )
@@ -1537,8 +1567,11 @@ def _score_table(records):
     return (
         "<details><summary>Front scores and sources</summary>"
         "<p>Δ is grid refit minus recorded MSE, a protocol diagnostic. Historical confirmation uses exposed cells.</p>"
+        "<p>Grid contrasts use the same held-out cells for both refits. Negative favors the equation. "
+        "95% percentile intervals use a paired cell bootstrap (10,000 draws). — means unavailable.</p>"
         '<div style="overflow:auto" tabindex="0"><table><thead><tr><th>Rank</th><th>Equation</th>'
-        "<th>Recorded MSE</th><th>Grid refit</th><th>Δ</th><th>Confirmation MSE</th><th>Outcome</th>"
+        "<th>Recorded MSE</th><th>Grid refit</th><th>Δ</th><th>Grid refit − double Gaussian [95% CI]</th>"
+        "<th>Confirmation MSE</th><th>Outcome</th>"
         f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div></details>"
     )
 

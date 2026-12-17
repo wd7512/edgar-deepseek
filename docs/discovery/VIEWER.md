@@ -1,6 +1,6 @@
 # Viewer: living UI refactor plan
 
-> Status: D5 baseline captured 2026-12-16; UI changes pending. Keep the stdlib server and offline assets. Split record projection, rendering and interaction behind the existing CLI. Index: [README.md](README.md) · Code: [viewer.py](../../src/edgar_study/frontier/viewer.py), [complexity.py](../../src/edgar_study/frontier/complexity.py), [cli.py](../../src/edgar_study/cli.py). Update this file whenever ranking, layout, or a data field changes.
+> Status: D5 score lanes and paired grid uncertainty implemented. Keep the stdlib server and offline assets. Split record projection, rendering and interaction behind the existing CLI. Index: [README.md](README.md) · Code: [viewer.py](../../src/edgar_study/frontier/viewer.py), [complexity.py](../../src/edgar_study/frontier/complexity.py), [cli.py](../../src/edgar_study/cli.py). Update this file whenever ranking, layout, or a data field changes.
 
 ## Before changing the viewer
 
@@ -95,6 +95,16 @@ workspace and rendered command equivalents and history status.
 - Combined **View all** keeps `_combined_wave()` semantics (run-prefixed nodes, dedupe by equation text) and names the contributing runs; a point found in several runs shows every run slug, not just the winner.
 
 ## 4. Uncertainty and provenance
+
+New grids carry `rows[].vs_double_gaussian` for matched candidate refits.
+The selected point and **Front scores and sources** table show grid MSE
+minus the double Gaussian **grid** MSE, with a descriptive 95% interval.
+Negative favors the candidate. This comparison is independent of the
+recorded scatter baseline. CLI `charts` exposes the same structured
+`records[].vs_double_gaussian` and `refit_delta`. Missing, inconsistent,
+manual-source and unmatched-budget comparisons display `—`. Old grids
+need regeneration to provide intervals. The selection and table were
+checked on a synthetic grid in light and dark headless Chrome.
 
 - No CI exists in legacy `wave.json`. Label `Δrefit−recorded` as a protocol diagnostic. Show reference differences only for matched evaluations. Historical drift is not a tie threshold. For new estimates show interval method and resampling unit; missing inputs render `—`.
 - Provenance strip/footer (from fields already loaded): run slug/`run_label`, `status`, step/planned batches, `wave.config{fitter,starts,split}` when present, snapshot id, `charts.json` present/absent, per-equation probe id (`batch-index`, seed refits = batch 0), parameter set (`_parameter_set`), and curve-parameter provenance from `curve()` (`example` vs `mean` vs `initial · illustrative`).

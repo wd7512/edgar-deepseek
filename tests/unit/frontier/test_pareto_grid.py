@@ -15,6 +15,30 @@ def _item():
     return {"equation": "b + a*cos(theta)", "initial": {"b": 1, "a": 2}, "complexity": 2.5, "parameters": 2}
 
 
+def test_grid_contrast_pairs_all_cells_on_held_trials_only():
+    from edgar_study.frontier.protocol import split_trials
+
+    x = np.tile(np.arange(24, dtype=np.float32), (4, 1))
+    y = np.zeros_like(x)
+    y[:, split_trials(x)[0]] = 100
+
+    def row(values):
+        return dict(
+            model=lambda theta, a: theta * 0 + a,
+            params=np.array(values)[:, None],
+            mse=np.mean(np.square(values)),
+        )
+
+    reference = row([1, 2, 3, 4]) | {"starts": 10}
+    candidate = row(np.sqrt([2, 5, 10, 17])) | {"starts": 10}
+    result = grid.grid_contrasts([candidate], reference, (x, y))[0]
+    assert result["delta_mse"] == pytest.approx(1, abs=1e-5)
+    np.testing.assert_allclose(result["ci95"], [1, 1], atol=1e-5)
+    assert result["cells"] == 4
+    assert grid.grid_contrasts([candidate | {"mse": 99}], reference, (x, y)) == [None]
+    assert grid.grid_contrasts([candidate | {"starts": 1}], reference, (x, y)) == [None]
+
+
 def test_a_nonfinite_multistart_grid_fit_falls_back_to_one_start(monkeypatch):
     def fake_fit(equation, cohort, max_iter, **options):
         if options.get("starts") != 1:

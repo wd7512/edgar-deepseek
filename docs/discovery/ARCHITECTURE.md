@@ -23,6 +23,9 @@
   float32 ranking. Its diagnostics separate selected steps from executed work.
 - **Presentation:** `viewer_records` projects recorded, refit and historical
   confirmation results without changing the recorded ranking. See [D5](VIEWER.md).
+  `pareto_grid` generates paired refit contrasts via `contrasts.paired_intervals`;
+  the viewer checks interval metadata and consistency against both grid
+  scores before projecting the result for CLI and browser clients.
 - **Search:** the policy/orchestration split and validation of weighted
   sampling probabilities remain open. Request accounting does not establish
   that two search strategies received comparable opportunities.

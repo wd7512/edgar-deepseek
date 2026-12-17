@@ -9,7 +9,7 @@ equation is a possible scientific outcome, not a release requirement.
 
 **Current handoff (DEC-G13): D5 viewer and playground.** The [shared CLI and
 editor](VIEWER.md#equation-playground) now cover fitting, export and replay.
-The recorded front has separate score sources. Next: uncertainty, mixed-run
+The recorded front has separate score sources and matched grid uncertainty. Next: mixed-run
 provenance, accessibility, comparable scientific fronts and large-run checks.
 
 The [D3 benchmark](D3-A.md), [D4 diagnostics](D4.md), [shape probes](SHAPE.md)
@@ -43,7 +43,7 @@ Move a row to done only with a commit or artifact and an acceptance result. Incl
 | D4 | Three comparisons complete | Complexity, shape and population diagnostics | [Results](D4.md): Manual 46 had lowest MSE on both targets. The paper model was closest on partial spectral masks. Full-window coverage, empirical shape comparisons and independent validation remain open. |
 | D4 shape follow-up | Eight interventions and three probes complete | Test periodic cusps and paper peak features | [Mechanisms and probes](SHAPE.md): equalising flanks worsened spectral agreement; the exponent effect depended on rank selection. Split-9 improved partial-mask geometry relative to Manual 46 at higher predictive error. |
 | D4 periodic refits | Three pairs complete | Test shared asymmetry after refitting | [Paired refits](CHORD.md): skew-po9 was closest on partial masks. Its all-response MSE advantage over paper reversed when one cell was omitted. |
-| D5 | First slice implemented | Comparable-front viewer | 925 repository tests passed. Browser and CLI synthetic fits matched. See [viewer phases and checks](VIEWER.md). |
+| D5 | Score lanes and paired intervals implemented | Comparable-front viewer | Browser and CLI synthetic fits matched. Headless Chrome selected P1 and displayed the paired interval in both themes. See [viewer phases and checks](VIEWER.md). |
 | D6 | Blocked | Matched search pilot | Verify free API access, audit sampling probabilities, finish D5 and freeze arms, budgets and seeds. Report replicates including failures. |
 | D7 | Blocked on new data | Independent validation | [Disposition recorded](EXPOSURE.md); secure a fresh recording and approve its protocol before scoring. |
 

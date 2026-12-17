@@ -21,7 +21,7 @@ from edgar_study.datasets import discovery_partition, load_dataset, prepare
 from edgar_study.frontier.complexity import complexity, fitted_rows, pareto_front
 from edgar_study.frontier.fits import double_gaussian_parent
 from edgar_study.frontier.grammar import compile_equation
-from edgar_study.frontier.protocol import fit_equation, fit_model
+from edgar_study.frontier.protocol import fit_equation, fit_model, split_trials
 from edgar_study.upstream import import_upstream
 
 BINS = 36
@@ -100,13 +100,45 @@ def grid_subset(front, count):
 
 def fit_grid_row(item, cohort, starts):
     """Fit one Pareto equation for the grid, falling back to one start if multistart is nonfinite."""
+    return _fit_with_budget(item, cohort, starts)[:2]
+
+
+def _fit_with_budget(item, cohort, starts):
     equation = compile_equation({"equation": item["equation"], "initial": item["initial"]})
     for attempt_starts in (starts, 1):
         try:
-            return equation, fit_equation(equation, cohort, 200, starts=attempt_starts)
+            return equation, fit_equation(equation, cohort, 200, starts=attempt_starts), attempt_starts
         except (ValueError, FloatingPointError, OverflowError):
             continue
-    return None, None
+    return None, None, None
+
+
+def grid_contrasts(rows, reference, cohort):
+    """Compare matched grid fits on the full held-out cohort before selecting display neurons."""
+    from edgar_study.frontier.benchmark import _cell_mse
+    from edgar_study.frontier.contrasts import paired_intervals
+
+    x, y = cohort
+    _, held = split_trials(x)
+    xh, yh = x[:, held], y[:, held]
+
+    def errors(row):
+        values = _cell_mse(row["model"], row["params"], xh, yh).astype(float)
+        if np.isfinite(values).all() and np.isclose(values.mean(), row["mse"], atol=1e-6, rtol=1e-5):
+            return values
+        return None
+
+    base = errors(reference)
+    if base is None or len(base) < 2 or not reference.get("starts"):
+        return [None] * len(rows)
+    diffs = {}
+    for i, row in enumerate(rows):
+        if row.get("starts") == reference.get("starts") and (values := errors(row)) is not None:
+            diffs[i] = values - base
+    intervals = paired_intervals(diffs)
+    for interval in intervals.values():
+        interval.update(cells=len(base), method="paired-cell-percentile-v1", draws=10000, seed=0)
+    return [intervals.get(i) for i in range(len(rows))]
 
 
 def plot(rows, cohort, picks, path):
@@ -167,7 +199,7 @@ def main(argv=None):
     default = {item["equation"] for item in grid_subset(front, args.grid_rows)}
     rows: list[dict] = []
     for item in front:
-        equation, result = fit_grid_row(item, cohort, args.starts)
+        equation, result, used = _fit_with_budget(item, cohort, args.starts)
         if result is None:
             print(f"Skipping {item['equation']}: fit stayed nonfinite")
             continue
@@ -178,6 +210,7 @@ def main(argv=None):
                 "expanded_only": item["equation"] not in default,
                 "model": equation.model,
                 "params": result.params,
+                "starts": used,
                 "mse": result.mse,
                 "color": "#c2413b",
             }
@@ -188,6 +221,7 @@ def main(argv=None):
             "equation": "b + a1*exp(-0.5*(wrap(theta-m)/s)**2) + a2*exp(-0.5*(wrap(theta-m-pi)/s)**2)",
             "model": double.model,
             "params": double_params,
+            "starts": args.starts,
             "mse": double_mse,
             "color": "#2f6f9f",
         }
@@ -202,6 +236,9 @@ def main(argv=None):
             "color": "#3f8f5f",
         }
     )
+    candidates = rows[:-2]
+    for row, interval in zip(candidates, grid_contrasts(candidates, rows[-2], cohort), strict=True):
+        row["vs_double_gaussian"] = interval
     for row in rows:
         print(f"{row['mse']:.5f}  {row['name']}")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -225,6 +262,7 @@ def main(argv=None):
                 "equation": row.get("equation", ""),
                 "expanded_only": row.get("expanded_only", False),
                 "mse": row["mse"],
+                "vs_double_gaussian": row.get("vs_double_gaussian"),
                 "color": row["color"],
                 "curves": [
                     np.round(np.asarray(row["model"](grid, *row["params"][cell])), 4).tolist()

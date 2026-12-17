@@ -59,6 +59,26 @@ def _parse(name, value):
     return {"parameters": parameters, "mse": mse, "training_mse": training_mse, "cells": cells}
 
 
+def paired_intervals(diffs, *, draws=10000, seed=0):
+    """Resample aligned per-cell differences with shared draws across all contrasts."""
+    if not diffs:
+        return {}
+    n = len(next(iter(diffs.values())))
+    if not n or any(diff.shape != (n,) or not np.isfinite(diff).all() for diff in diffs.values()):
+        raise ValueError("Expected finite differences for the same cells.")
+    bootstraps = {key: np.empty(draws) for key in diffs}
+    rng = np.random.default_rng(seed)
+    for start in range(0, draws, _CHUNK):
+        stop = min(start + _CHUNK, draws)
+        indices = rng.integers(0, n, size=(stop - start, n))
+        for key, diff in diffs.items():
+            bootstraps[key][start:stop] = diff[indices].mean(axis=1)
+    return {
+        key: dict(delta_mse=float(diff.mean()), ci95=np.percentile(bootstraps[key], [2.5, 97.5]).tolist())
+        for key, diff in diffs.items()
+    }
+
+
 def summarize(models: dict, *, draws=10000, seed=0) -> dict:
     """Summarize each model against both controls by paired cell bootstrap.
 
@@ -106,13 +126,7 @@ def summarize(models: dict, *, draws=10000, seed=0) -> dict:
         (name, control) for name in models if name in parsed for control in CONTROLS if control != name
     ]
     diffs = {key: parsed[key[0]]["cells"] - parsed[key[1]]["cells"] for key in contrasts}
-    bootstraps = {key: np.empty(draws) for key in contrasts}
-    rng = np.random.default_rng(seed)
-    for start in range(0, draws, _CHUNK):
-        stop = min(start + _CHUNK, draws)
-        indices = rng.integers(0, n, size=(stop - start, n))
-        for key, diff in diffs.items():
-            bootstraps[key][start:stop] = diff[indices].mean(axis=1)
+    intervals = paired_intervals(diffs, draws=draws, seed=seed)
 
     result = {}
     for name in models:
@@ -124,12 +138,7 @@ def summarize(models: dict, *, draws=10000, seed=0) -> dict:
         for control in CONTROLS:
             if control == name:
                 continue
-            key = (name, control)
-            low, high = np.percentile(bootstraps[key], [2.5, 97.5])
-            versus[control] = {
-                "delta_mse": float(diffs[key].mean()),
-                "ci95": [float(low), float(high)],
-            }
+            versus[control] = intervals[name, control]
         result[name] = {
             "mse": row["mse"],
             "training_mse": row["training_mse"],

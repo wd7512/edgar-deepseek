@@ -503,6 +503,31 @@ def _chart_grid():
     }
 
 
+def test_charts_label_matched_grid_uncertainty_and_withhold_unmatched_intervals():
+    import pytest
+
+    from edgar_study.frontier.viewer import chart_data, render_charts
+
+    wave, grid = _chart_wave(), _chart_grid()
+    grid["double_gaussian_mse"] = 2.75
+    row = grid["rows"][0]
+    row["vs_double_gaussian"] = dict(
+        delta_mse=-0.25, ci95=[-0.4, -0.1], cells=791, method="paired-cell-percentile-v1", draws=10000, seed=0
+    )
+    first, second = chart_data(wave, grid)["records"]
+    assert first["vs_double_gaussian"] == row["vs_double_gaussian"]
+    assert first["refit_delta"] == pytest.approx(-0.3)
+    assert second["vs_double_gaussian"] is None
+    page = render_charts(wave, grid)
+    assert "-0.2500 [-0.4000, -0.1000]" in page
+    assert "791 cells" in page and "paired cell bootstrap" in page
+    grid["double_gaussian_mse"] = 2.86
+    assert chart_data(wave, grid)["records"][0]["vs_double_gaussian"] is None
+    grid["double_gaussian_mse"] = 2.75
+    row["vs_double_gaussian"]["ci95"].reverse()
+    assert chart_data(wave, grid)["records"][0]["vs_double_gaussian"] is None
+
+
 def test_the_charts_tab_shows_the_pareto_scatter_first_and_then_the_neuron_grid():
     from edgar_study.frontier.viewer import render_charts
 

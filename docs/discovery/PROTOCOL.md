@@ -70,6 +70,13 @@ threshold at 0.003, requiring two or three consecutive qualifying checks
 from step 10, resetting after a larger gain. Compare the same 22 models
 and 791 cells, retaining the known Manual 14 failure case.
 
+For D5 grid contrasts, pair each candidate with the double Gaussian
+refitted on the same exploration cells, held-out trial split and start
+budget. Resample whole cells with replacement using 10,000 shared draws
+(`default_rng(0)`) and the 2.5th and 97.5th percentiles of mean paired
+MSE differences. Use all cells, not the illustrative neuron subset.
+These are descriptive post-selection intervals, not independent tests.
+
 #### Reproducing D3-A
 
 The run at `5c7b04b` used the pinned recording and verified the two journal
