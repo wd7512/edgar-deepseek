@@ -1,0 +1,1 @@
+New exploration-only runs link to a versioned `provenance.jsonl` ledger. Repeated proposals have distinct attempt IDs, and resume checks committed evidence against the checkpoint before adding missing records.

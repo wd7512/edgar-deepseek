@@ -2,9 +2,11 @@
 
 import asyncio
 import base64
+import collections.abc
 import contextlib
 import contextvars
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -26,6 +28,10 @@ role = contextvars.ContextVar("role", default="unknown")
 
 
 class BudgetExhausted(RuntimeError):
+    pass
+
+
+class RequestBudgetExhausted(BudgetExhausted):
     pass
 
 
@@ -65,6 +71,48 @@ def fetch_models(key, provider="go"):
 def is_free(entry):
     price = entry["cost"]["text"]
     return price["input"]["price"] == 0 and price["output"]["price"] == 0
+
+
+def _is_zero_rate(node):
+    return not isinstance(node, bool) and isinstance(node, (int, float)) and node == 0
+
+
+def _zero_priced_node(node):
+    if isinstance(node, collections.abc.Mapping):
+        if "price" in node and not _is_zero_rate(node["price"]):
+            return False
+        return bool(node) and all(_zero_priced_node(value) for value in node.values())
+    if isinstance(node, (list, tuple)):
+        return bool(node) and all(_zero_priced_node(value) for value in node)
+    return _is_zero_rate(node)
+
+
+def is_zero_priced(entry):
+    """True only when every listed charge in a models entry is explicitly zero.
+
+    Accepted schema: ``entry["cost"]["text"]["input"]`` and ``["output"]`` are mappings
+    carrying an explicit numeric zero ``price``, and every other charge listed under
+    ``entry["cost"]`` (any modality, charge kind or tier list under it) is a non-empty
+    mapping/list structure whose leaves are all numeric zero. Missing, positive,
+    negative, non-finite, boolean, string or otherwise malformed rates fail closed.
+    """
+    if not isinstance(entry, collections.abc.Mapping):
+        return False
+    cost = entry.get("cost")
+    if not isinstance(cost, collections.abc.Mapping) or not cost:
+        return False
+    text = cost.get("text")
+    if not isinstance(text, collections.abc.Mapping) or not text:
+        return False
+    if not all(
+        isinstance(text.get(kind), collections.abc.Mapping) and _is_zero_rate(text[kind].get("price"))
+        for kind in ("input", "output")
+    ):
+        return False
+    try:
+        return _zero_priced_node(cost)
+    except RecursionError:
+        return False
 
 
 def list_cost(usage):
@@ -109,12 +157,32 @@ class ChatClient:
         timeout_s=600,
         *,
         provider="go",
+        max_requests=None,
+        resume=False,
     ):
         self.calls_path = Path(run_dir) / ("muse_calls.jsonl" if provider == "muse" else "api_calls.jsonl")
         self.calls_path.parent.mkdir(parents=True, exist_ok=True)
+        self.allowed_models = set(allowed_models)
+        self.requests_path = self.calls_path.parent / "requests.jsonl"
+        self.max_requests = max_requests
+        self.requests_used = 0
+        if max_requests is not None:
+            if isinstance(max_requests, bool) or not isinstance(max_requests, int) or max_requests <= 0:
+                raise ValueError("max_requests must be a positive int or None.")
+            if resume:
+                if not self.requests_path.exists():
+                    raise FileNotFoundError(
+                        f"Resume requires an existing request ledger: {self.requests_path}."
+                    )
+                self.requests_used = self._request_ledger_count()
+            else:
+                try:
+                    with self.requests_path.open("x"):
+                        pass
+                except FileExistsError:
+                    raise FileExistsError(f"Request ledger already exists: {self.requests_path}.") from None
         self.ledger = ledger
         self.session_id = session_id
-        self.allowed_models = set(allowed_models)
         self.allow_paid = allow_paid
         self.semaphore = asyncio.Semaphore(max_concurrency)
         self.queued = 0
@@ -125,6 +193,82 @@ class ChatClient:
             timeout=timeout_s,
             headers={**headers(load_key(provider)), "x-opencode-session": session_id},
         )
+
+    def _request_ledger_count(self):
+        content = self.requests_path.read_text()
+        if content and not content.endswith("\n"):
+            raise ValueError(f"Malformed request ledger {self.requests_path}: missing trailing newline.")
+        used = 0
+        for line in content.splitlines():
+            used += 1
+            try:
+                row = json.loads(line)
+            except ValueError as error:
+                raise ValueError(f"Malformed request ledger: {self.requests_path}.") from error
+            if not isinstance(row, dict):
+                raise ValueError(f"Malformed request ledger: {self.requests_path}.")
+            limit = row.get("limit")
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit != self.max_requests:
+                raise ValueError(
+                    f"Request ledger {self.requests_path} has a limit mismatch for max_requests={self.max_requests}."
+                )
+            ordinal = row.get("ordinal")
+            model = row.get("model")
+            prompt_sha256 = row.get("prompt_sha256")
+            valid_hash = (
+                isinstance(prompt_sha256, str)
+                and len(prompt_sha256) == 64
+                and all(character in "0123456789abcdefABCDEF" for character in prompt_sha256)
+            )
+            reserved_at = row.get("time")
+            valid_time = "time" not in row or (
+                not isinstance(reserved_at, bool)
+                and isinstance(reserved_at, (int, float))
+                and math.isfinite(reserved_at)
+            )
+            if (
+                isinstance(ordinal, bool)
+                or not isinstance(ordinal, int)
+                or ordinal != used
+                or ordinal > self.max_requests
+                or not isinstance(model, str)
+                or not model
+                or model not in self.allowed_models
+                or not valid_hash
+                or not valid_time
+            ):
+                raise ValueError(f"Malformed request ledger: {self.requests_path}.")
+        provider_entries = 0
+        if self.calls_path.exists():
+            provider_entries = sum(1 for line in self.calls_path.read_text().splitlines() if line.strip())
+        if provider_entries > used:
+            raise ValueError(
+                f"Request ledger {self.requests_path} has {used} reservations but provider log "
+                f"{self.calls_path} has {provider_entries} entries."
+            )
+        return used
+
+    def _reserve_request(self, model, prompt_sha256):
+        if self.max_requests is None:
+            self.requests_used += 1
+            return
+        if self.requests_used >= self.max_requests:
+            raise RequestBudgetExhausted(
+                f"Request budget exhausted: {self.requests_used} of {self.max_requests} requests already reserved."
+            )
+        ordinal = self.requests_used + 1
+        row = {
+            "ordinal": ordinal,
+            "model": model,
+            "prompt_sha256": prompt_sha256,
+            "limit": self.max_requests,
+            "time": time.time(),
+        }
+        with self.requests_path.open("a") as stream:
+            stream.write(json.dumps(row) + "\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        self.requests_used = ordinal
 
     async def chat(
         self,
@@ -187,6 +331,7 @@ class ChatClient:
             async with self._slot():
                 started, blocked_at_start = time.time(), self.blocked_s
                 try:
+                    self._reserve_request(model, record["prompt_sha256"])
                     response = await self._http.post("/chat/completions", json=body)
                     payload: Any
                     status, payload = response.status_code, response.json()

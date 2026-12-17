@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 from edgar_study.frontier.complexity import fitted_rows, pareto_front
 from edgar_study.frontier.complexity import probes as wave_probes
 from edgar_study.frontier.seed import BASE, BASE_NAMES, BASELINE_ID, baseline_node
+from edgar_study.frontier.viewer_records import project_front, provenance_record
 
 MODES = {
     "single_idea": "Single-idea frontier",
@@ -95,6 +96,7 @@ background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:1
 .browser .inspector{position:sticky;top:8px;flex:1 1 290px;max-height:80dvh}
 @media(max-width:900px){.browser .inspector{order:-1;flex-basis:100%;max-height:40dvh}}
 input[type=search]{font:inherit;max-width:100%;padding:6px;background:var(--panel);color:var(--fg);border:1px solid var(--line)}
+.provenance{color:var(--muted);overflow-wrap:anywhere}
 .fit{padding:8px;margin:6px 0;border-radius:4px;border-top:1px solid var(--grid)}
 .fit small{margin-left:12px}.fit strong{font-variant-numeric:tabular-nums}
 .fit canvas,#diff canvas:not([hidden]){display:block;width:100%;height:125px}.neurons{display:flex;color:var(--muted)}
@@ -675,7 +677,7 @@ def _family_layout(graph):
     return {key: (x - left, y - top) for key, (x, y) in positions.items()}, families, hues
 
 
-def _overview(nodes, parents, best, current, frontier, positions, families, hues):
+def _overview(nodes, parents, best, current, frontier, positions, families, hues, *, manual=False):
     xs, ys = zip(*(positions[k] for k in nodes), strict=True)
     width, height = max(380, max(xs) - min(xs) + 70), max(220, max(ys) - min(ys) + 70)
     left, top = (min(xs) + max(xs) - width) // 2, (min(ys) + max(ys) - height) // 2
@@ -690,7 +692,7 @@ def _overview(nodes, parents, best, current, frontier, positions, families, hues
             )
         classes = "vertex" + (" pareto" if key in frontier else "") + (" current" if key == current else "")
         family = families[key]
-        label = f"{_label(nodes[key])} · {_metrics_line(best.get(key))}"
+        label = f"{_label(nodes[key])} · {_metrics_line(best.get(key), manual=manual)}"
         if family != key and family in nodes:
             label += f" · From {_label(nodes[family])}"
         else:
@@ -716,7 +718,7 @@ def _overview(nodes, parents, best, current, frontier, positions, families, hues
     )
 
 
-def _browser(nodes, counts, best, current, frontier, graph):
+def _browser(nodes, counts, best, current, frontier, graph, *, manual=False):
     positions, families, hues = _family_layout(graph)
     children = defaultdict(dict)
     parents_by_node = {key: {} for key in nodes}
@@ -745,7 +747,7 @@ def _browser(nodes, counts, best, current, frontier, graph):
             f'<button data-card="{escape(key)}" data-family="{escape(families[key])}" class="{"current" if key == current else ""}" hidden>'
             f"<strong>{escape(_label(nodes[key]))}</strong>{' · ' + ', '.join(frontier[key]) if key in frontier else ''}"
             f"<small>{escape(key)} · {counts[key]} equations</small>"
-            f"<small>{_metrics_line(best.get(key))}</small></button>"
+            f"<small>{_metrics_line(best.get(key), manual=manual)}</small></button>"
         )
     sizes = Counter(families[k] for k in nodes)
     options = "".join(
@@ -763,11 +765,13 @@ def _browser(nodes, counts, best, current, frontier, graph):
         + (f'<button data-jump="{escape(current)}">Latest probe</button>' if current in nodes else "")
         + "</div>"
     )
-    overview = _overview(nodes, parents_by_node, best, current, frontier, positions, families, hues)
+    overview = _overview(
+        nodes, parents_by_node, best, current, frontier, positions, families, hues, manual=manual
+    )
     return controls, overview + '<div class="cards" hidden>' + "".join(cards) + "</div>", links
 
 
-def _graph(nodes, counts, best, current, frontier):
+def _graph(nodes, counts, best, current, frontier, *, manual=False):
     positions, height = _layout(nodes)
     edges, cards = [], []
     for node, idea in nodes.items():
@@ -799,7 +803,7 @@ def _graph(nodes, counts, best, current, frontier):
         summary = f"{count} equation{'s' if count != 1 else ''}"
         if node in frontier:
             summary += " · Pareto " + ", ".join(frontier[node])
-        metrics = _metrics_line(best.get(node))
+        metrics = _metrics_line(best.get(node), manual=manual)
         cards.append(
             f'<g class="node{" current" if node == current else ""}{" pareto" if node in frontier else ""}" data-node="{escape(node)}" '
             f'data-equations="{count}" data-home-x="{x}" data-home-y="{y}" '
@@ -872,17 +876,29 @@ def _score_label(metrics, reason=""):
     return f"No fit score ({escape(reason)})" if reason else "No fit score"
 
 
-def _metrics_line(metrics):
+def _metrics_line(metrics, *, manual=False):
     if not metrics or not all(key in metrics for key in ("score", "mse", "parameters")):
         return "Score — · MSE — · params —"
-    return f"Score {metrics['score']:.5g} · MSE {metrics['mse']:.5g} · {metrics['parameters']} params"
+    source = " · recorded=refit-source" if manual else ""
+    return (
+        f"Score {metrics['score']:.5g} · MSE {metrics['mse']:.5g} · "
+        f"{escape(str(metrics['parameters']))} params{source}"
+    )
 
 
-def _metrics_detail(metrics):
+def _metrics_detail(metrics, *, manual=False):
     if metrics and "mse" in metrics and "parameters" in metrics:
         train = metrics.get("training_mse")
         train_text = f" · Training MSE: {train:.6g}" if train is not None else ""
-        return f"<p>Held-out MSE: {metrics['mse']:.6g}{train_text} · Free parameters: {metrics['parameters']}</p>"
+        source = (
+            "refit-source (manual refit promoted to recorded; not an independent refit)"
+            if manual
+            else "recorded exploration fit"
+        )
+        return (
+            f"<p>Recorded held-out MSE: {metrics['mse']:.6g}{train_text} · "
+            f"Free parameters: {escape(str(metrics['parameters']))} · Source: {source}</p>"
+        )
     return ""
 
 
@@ -924,13 +940,13 @@ def curve(wave, fit):
     return {"label": f"{name} · {label}", "parameters": parameter_set, "y": y.tolist()}
 
 
-def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links=""):
+def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="", *, manual=False):
     seed = idea.get("equation") if node == BASELINE_ID else None
     cards = (
         [
             '<details class="probe" data-equation-id="seed" data-score="0">'
             f"<summary>Starting equation · {_score_label(baseline_metrics)}</summary>"
-            f"<code>{escape(seed)}</code> {_parameter_html(seed)}{_metrics_detail(baseline_metrics)}</details>"
+            f"<code>{escape(seed)}</code> {_parameter_html(seed)}{_metrics_detail(baseline_metrics, manual=manual)}</details>"
         ]
         if seed
         else []
@@ -977,7 +993,7 @@ def _inspector(node, idea, probes, reference, baseline_metrics, ranks, links="")
             initial = proposal.get("initial") if isinstance(proposal, dict) else None
             equations.append(
                 f'<details data-equation-id="{batch}-{i}" data-rank="{rank or ""}"{attr}><summary>{label} · {score}</summary>'
-                f"<code>{escape(equation)}</code> {_parameter_html(equation, initial)}{_metrics_detail(candidate.get('metrics'))}"
+                f"<code>{escape(equation)}</code> {_parameter_html(equation, initial)}{_metrics_detail(candidate.get('metrics'), manual=manual)}"
                 + (f"<p>{escape(error)}</p>" if error else "")
                 + "</details>"
             )
@@ -1020,6 +1036,38 @@ def _nav(active, theme="dark", step=None, base="", home=False):
         )
         + f'<button type="button" data-theme-toggle="{other}">{toggle_label}</button></nav>'
     )
+
+
+def _provenance_html(record, *, include_charts=True):
+    def value(field):
+        raw = record.get(field)
+        return escape(str(raw)) if raw not in (None, "") else "— (missing)"
+
+    planned = record.get("planned_batches")
+    planned_text = escape(str(planned)) if planned is not None else "— (missing)"
+    parts = [
+        "Provenance:",
+        f"run {value('run_label')}",
+        f"status {value('status')}",
+        f"batch {record.get('batch', 0)}/{planned_text}",
+        f"fitter {value('fitter')}",
+        f"starts {value('starts')}",
+        f"split {value('split')}",
+        f"snapshot {value('snapshot')}",
+    ]
+    if record.get("manual"):
+        parts.append("manual: recorded=refit-source")
+    if include_charts:
+        parts.append(f"charts.json {'present' if record.get('charts_present') else 'absent'}")
+        if record.get("charts_present"):
+            parts.append(f"charts snapshot {value('charts_snapshot')}")
+            if record.get("charts_stale") is True:
+                parts.append("charts snapshot differs from wave snapshot — possibly stale; rows kept")
+            elif record.get("charts_stale") is False:
+                parts.append("charts snapshot matches wave snapshot")
+            else:
+                parts.append("snapshot match unknown — (missing)")
+    return f'<p class="provenance">{" · ".join(parts)}</p>'
 
 
 def _pareto_summary(front):
@@ -1111,6 +1159,7 @@ def _pareto_figure(wave, charts=None, theme="dark"):
     return {
         "title": f"MSE from {floor:.3f} to {cap:.2f}, perfect at the top",
         "summary": _pareto_summary(front),
+        "records": project_front(wave, charts, front),
         "range": [cap, floor],
         "references": references,
         "colors": colors,
@@ -1122,7 +1171,7 @@ def _pareto_figure(wave, charts=None, theme="dark"):
 
 
 CHART_SCRIPT = """
-const {traces, grid, range, references, colors, parameter_sets} = JSON.parse(document.querySelector('#data').textContent);
+const {traces, grid, range, references, colors, parameter_sets, records} = JSON.parse(document.querySelector('#data').textContent);
 const svg = document.querySelector('#pareto');
 const rows = Array.from(document.querySelectorAll('.fit'));
 const dots = new Map(), hidden = new Set();
@@ -1158,6 +1207,12 @@ function update() {
     }
     const score = item?.label || dots.get(selected)?.getAttribute('aria-label');
     if (score) formula.prepend(score);
+    const record = records.find(r => r.equation === selected);
+    if (record) {
+      const strip = document.createElement('div');
+      strip.textContent = record.score_detail;
+      formula.append(strip);
+    }
     if (!item?.curves) formula.append(' · No saved neuron curves');
   } else formula.textContent = 'Select a frontier point or a row to compare fits.';
   document.querySelector('#clear').hidden = !selected;
@@ -1334,11 +1389,14 @@ def _matched_grid(figure, charts):
     front = next(t for t in figure["traces"] if t.get("mode") == "lines+markers")
     references = figure["references"]
     saved = {r["equation"]: r for r in charts["rows"] if r.get("equation") and r["name"] not in references}
+    records = {record["equation"]: record for record in figure["records"]}
     rows = []
     for i, (equation, mse, complexity_value) in enumerate(
         zip(front["customdata"], front["text"], front["x"], strict=True), 1
     ):
         curve = saved.get(equation, {})
+        record = records.get(equation, {})
+        refit_mse = record["refit_mse"] if "refit_mse" in record else curve.get("mse")
         rows.append(
             {
                 "name": f"P{i}",
@@ -1347,7 +1405,18 @@ def _matched_grid(figure, charts):
                 "parameter_set": _parameter_set(equation),
                 "expanded_only": curve.get("expanded_only", False),
                 "curves": curve.get("curves"),
-                "refit_mse": curve.get("mse"),
+                "recorded_mse": mse,
+                "recorded_source": record.get("recorded_source", "recorded"),
+                "refit_mse": refit_mse,
+                "grid_refit_mse": record.get("grid_refit_mse", curve.get("mse")),
+                "refit_source": record.get(
+                    "refit_source", "charts.json" if curve.get("mse") is not None else "missing"
+                ),
+                "confirmation_mse": record.get("confirmation_mse"),
+                "confirmation_outcome": record.get("confirmation_outcome"),
+                "confirmation_status": record.get("confirmation_status", "no-confirmation-record"),
+                "confirmation_claim": record.get("confirmation_claim"),
+                "shortlist_verified": record.get("shortlist_verified", False),
             }
         )
     for row in charts["rows"]:
@@ -1357,6 +1426,7 @@ def _matched_grid(figure, charts):
                 row
                 | {
                     "label": f"{name} · MSE {references[name]:.4f}",
+                    "recorded_mse": references[name],
                     "refit_mse": row.get("mse"),
                     "parameter_set": _parameter_set(row.get("equation")),
                 }
@@ -1375,10 +1445,35 @@ def _grid_figure(charts):
             note = "No saved curves · regenerate charts.json"
         elif row["refit_mse"] is not None and row["name"] != "EDGAR paper model":
             note = f"Curve refit {row['refit_mse']:.4f}"
+        if "recorded_source" in row:
+            recorded = row.get("recorded_mse")
+            refit = row.get("refit_mse")
+            if row.get("recorded_source") == "refit-source":
+                recorded_text = (
+                    f"recorded (refit-source) {recorded:.4f}"
+                    if recorded is not None
+                    else "recorded (refit-source) —"
+                )
+                refit_text = "refit — same source as recorded, not double-counted"
+            else:
+                recorded_text = f"recorded {recorded:.4f}" if recorded is not None else "recorded —"
+                refit_text = f"refit {refit:.4f}" if refit is not None else "refit —"
+            if row.get("confirmation_status") == "recorded":
+                confirmed = row.get("confirmation_mse")
+                outcome = row.get("confirmation_outcome")
+                confirmed_text = f"confirmed {confirmed:.4f}" if confirmed is not None else "confirmed —"
+                if outcome:
+                    confirmed_text += f" ({outcome})"
+            elif row.get("confirmation_status") == "unverified-shortlist":
+                confirmed_text = "confirmed — No confirmation record (shortlist unverified)"
+            else:
+                confirmed_text = "confirmed — No confirmation record"
+            lanes = f"{recorded_text} · {refit_text} · {confirmed_text}"
+            note = f"{note} · {lanes}" if note else lanes
         canvas = "<canvas></canvas>" if row["curves"] else ""
         rows.append(
             f'<div class="fit" tabindex="0" role="button"><strong>{escape(row["label"])}</strong>'
-            f"<small>{note}</small>{canvas}</div>"
+            f"<small>{escape(note)}</small>{canvas}</div>"
         )
     option_rows = [(i, row) for i, row in enumerate(charts["rows"]) if row.get("curves")]
     difference = ""
@@ -1411,21 +1506,90 @@ def _grid_figure(charts):
     )
 
 
-def render_charts(wave, charts=None, *, snapshot="", layout="", theme="dark", step=None, base="", home=False):
-    """Render a standalone comparison with one shared copy of the observed trials."""
+def chart_data(wave, charts=None, *, snapshot="", theme="dark", step=None):
+    """Project a replay step once for the CLI and the browser."""
     if step is not None:
         episodes = wave.get("episodes", [])
         step = min(len(episodes), max(step, 0))
         wave = wave | {"episodes": episodes[:step]}
     figure = _pareto_figure(wave, charts, theme)
+    for record in figure["records"]:
+        recorded = "recorded (refit-source)" if record["recorded_source"] == "refit-source" else "recorded"
+        record["score_detail"] = (
+            f"{recorded} {_score(record['recorded_mse'])} · refit {_score(record['refit_mse'])} · "
+            f"confirmed {_score(record['confirmation_mse'])} · Δ refit − recorded {_signed(record['refit_delta'])} "
+            f"(protocol diagnostic) · Grid refit − double Gaussian, 95% paired cell bootstrap: {_interval(record)}"
+        )
+    return figure | {
+        "grid": _matched_grid(figure, charts) or {"rows": []},
+        "provenance": provenance_record(wave, charts, snapshot=snapshot, step=step),
+    }
+
+
+def _score(value):
+    return "—" if value is None else f"{value:.4f}"
+
+
+def _signed(value):
+    return "—" if value is None else f"{value:+.4f}"
+
+
+def _interval(record):
+    contrast = record["vs_double_gaussian"]
+    if contrast is None:
+        return "—"
+    low, high = contrast["ci95"]
+    return f"{_signed(contrast['delta_mse'])} [{_signed(low)}, {_signed(high)}] · {contrast['cells']} cells"
+
+
+def _score_table(records):
+    rows = []
+    for record in records:
+        mse = record["recorded_mse"]
+        source = " (refit-source)" if record["recorded_source"] == "refit-source" else ""
+        refit = record["refit_mse"]
+        delta = _signed(record["refit_delta"])
+        confirmed = record["confirmation_mse"]
+        outcome = record["confirmation_outcome"]
+        if record["confirmation_status"] != "recorded":
+            outcome = "No confirmation record"
+        cells = (
+            record["rank"],
+            record["equation"],
+            f"recorded{source} {mse:.4f}",
+            "—" if refit is None else f"{refit:.4f}",
+            delta,
+            _interval(record),
+            "—" if confirmed is None else f"{confirmed:.4f}",
+            outcome or "—",
+        )
+        rows.append("<tr>" + "".join(f"<td>{escape(value)}</td>" for value in cells) + "</tr>")
+    return (
+        "<details><summary>Front scores and sources</summary>"
+        "<p>Δ is grid refit minus recorded MSE, a protocol diagnostic. Historical confirmation uses exposed cells.</p>"
+        "<p>Grid contrasts use the same held-out cells for both refits. Negative favors the equation. "
+        "95% percentile intervals use a paired cell bootstrap (10,000 draws). — means unavailable.</p>"
+        '<div style="overflow:auto" tabindex="0"><table><thead><tr><th>Rank</th><th>Equation</th>'
+        "<th>Recorded MSE</th><th>Grid refit</th><th>Δ</th><th>Grid refit − double Gaussian [95% CI]</th>"
+        "<th>Confirmation MSE</th><th>Outcome</th>"
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div></details>"
+    )
+
+
+def render_charts(wave, charts=None, *, snapshot="", layout="", theme="dark", step=None, base="", home=False):
+    """Render a standalone comparison with one shared copy of the observed trials."""
+    figure = chart_data(wave, charts, snapshot=snapshot, theme=theme, step=step)
+    provenance = figure["provenance"]
+    if step is not None:
+        step = provenance["batch"]
     summary = figure["summary"] + (f" · Batch {step}" if step is not None else "")
-    charts = _matched_grid(figure, charts)
+    charts = figure["grid"] if charts else None
     controls = "".join(
-        f'<label style="color:{figure["colors"][name]}"><input type="checkbox" checked data-baseline="{name}">{name} {mse:.4f}</label>'
+        f'<label style="color:{figure["colors"][name]}"><input type="checkbox" checked '
+        f'data-baseline="{escape(name, quote=True)}">{escape(name)} {mse:.4f}</label>'
         for name, mse in figure["references"].items()
     )
-    data = figure | {"grid": charts or {"rows": []}}
-    payload = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
+    payload = json.dumps(figure, separators=(",", ":")).replace("<", "\\u003c")
     return (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -1434,12 +1598,12 @@ def render_charts(wave, charts=None, *, snapshot="", layout="", theme="dark", st
         "#pareto [role=button],.fit{cursor:pointer}"
         "#pareto :is(.highlight,[role=button]:hover){stroke:var(--active);stroke-width:6px}"
         f'</style></head><body class="{theme}"><main><h1>Knowledge frontier</h1>{_nav("charts", theme, step, base, home)}'
-        f'<strong class="key">{summary}</strong>'
+        f'<strong class="key">{summary}</strong>{_provenance_html(provenance)}'
         f'<section class="chart"><h2>Held-out {figure["title"]}</h2><div class="bar">{controls}</div>'
         '<svg id="pareto" aria-label="Pareto frontier"></svg>'
         f"<small>Complexity X.YYY = parameters . extra structure · {figure['traces'][0]['name']}</small></section>"
         '<div class="bar"><button id="clear">Clear</button><div id="formula" aria-live="polite"></div></div>'
-        f'{_grid_figure(charts)}</main><script type="application/json" id="data">{payload}</script>'
+        f'{_score_table(figure["records"])}{_grid_figure(charts)}</main><script type="application/json" id="data">{payload}</script>'
         f"<script>{THEME_SCRIPT}{MATH_SCRIPT}{CHART_SCRIPT}</script></body></html>"
     )
 
@@ -1460,6 +1624,7 @@ def _combined_wave(waves):
             episodes.append({**event, "node": f"{i}:{event.get('node', '')}"})
     return {
         "episodes": episodes,
+        "run_label": "All runs (combined)",
         "config": {"seed_ideas": seed_ideas},
         "seed_metrics": seed_metrics,
         "baseline_exploration": baseline,
@@ -1474,7 +1639,8 @@ def render_pareto_all(waves, charts=None, *, snapshot="", layout="", theme="dark
         )
     figure = _pareto_figure(_combined_wave(waves), None, theme)
     controls = "".join(
-        f'<label style="color:{figure["colors"][name]}"><input type="checkbox" checked data-baseline="{name}">{name} {mse:.4f}</label>'
+        f'<label style="color:{figure["colors"][name]}"><input type="checkbox" checked '
+        f'data-baseline="{escape(name, quote=True)}">{escape(name)} {mse:.4f}</label>'
         for name, mse in figure["references"].items()
     )
     data = figure | {"grid": {"rows": []}}
@@ -1582,6 +1748,8 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
     selected = active or (episodes[-1] if episodes else {})
     current = selected.get("node", "")
     planned = wave.get("planned_batches", total) if live else total
+    manual = bool(isinstance(wave.get("config"), dict) and wave["config"].get("manual"))
+    provenance = provenance_record(wave, snapshot=snapshot, step=index) | {"planned_batches": planned}
     progress = f"Batch {index} / {planned}" if planned else f"Batch {index}"
     bar = f'<div class="bar"><strong>{progress}</strong>'
     bar += f'<span class="pill">{escape(status.replace("_", " ")) if live else "replay"}</span>'
@@ -1629,10 +1797,10 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
             content += f'<div class="bar"><strong class="key">{_pareto_summary(front)}</strong>{"".join(buttons)}</div>'
         links = {}
         if large:
-            controls, graph, links = _browser(nodes, counts, best, current, frontier, graph)
+            controls, graph, links = _browser(nodes, counts, best, current, frontier, graph, manual=manual)
             content += controls
         else:
-            graph = _graph(nodes, counts, best, current, frontier)
+            graph = _graph(nodes, counts, best, current, frontier, manual=manual)
         inspectors = "".join(
             _inspector(
                 node,
@@ -1642,6 +1810,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
                 wave.get("baseline_exploration"),
                 ranks,
                 links.get(node, ""),
+                manual=manual,
             )
             for node, idea in nodes.items()
         )
@@ -1659,7 +1828,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
                 fit_proposal = fit.get("proposal")
                 fit_initial = fit_proposal.get("initial") if isinstance(fit_proposal, dict) else None
                 content += (
-                    f'<div class="batch-fit">Batch best · {_metrics_line(fit["metrics"])}'
+                    f'<div class="batch-fit">Batch best · {_metrics_line(fit["metrics"], manual=manual)}'
                     f"<code>{escape(_equation(fit))}</code> {_parameter_html(_equation(fit), fit_initial)}</div>"
                 )
         if not large:
@@ -1670,7 +1839,7 @@ def render(wave, step=None, *, fragment=False, snapshot="", layout="", theme="da
         f'<main data-live="{str(live).lower()}" data-snapshot="{escape(snapshot)}" data-layout="{escape(layout)}"'
         f' data-base="{escape(base, quote=True)}">'
         f"<h1>{escape(wave.get('run_label', 'Knowledge frontier'))}</h1>{_nav('frontier', theme, None if live else index, base)}"
-        f"{note}{bar}</div>{content}</main>"
+        f"{note}{_provenance_html(provenance, include_charts=False)}{bar}</div>{content}</main>"
     )
     if fragment:
         return main
@@ -1686,7 +1855,7 @@ def _wave_path(run):
     return run if run.suffix == ".json" else run / "wave.json"
 
 
-def serve(args):
+def serve(args, *, workspace=None):
     """Bind to loopback and serve the chosen wave, or a landing page for several waves."""
     multi = bool(getattr(args, "runs", None))
     if multi and getattr(args, "run", None):
@@ -1721,8 +1890,10 @@ def serve(args):
             return json.load(stream), f"{stat.st_ino}-{stat.st_mtime_ns}"
 
     class Handler(BaseHTTPRequestHandler):
-        def _send(self, content, content_type, cache="no-store"):
-            self.send_response(200)
+        def _send(self, content, content_type, cache="no-store", *, status=200):
+            self.send_response(status)
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("X-Content-Type-Options", "nosniff")
             if "gzip" in self.headers.get("Accept-Encoding", ""):
                 content = gzip.compress(content, compresslevel=1)
                 self.send_header("Content-Encoding", "gzip")
@@ -1741,8 +1912,46 @@ def serve(args):
                 self.send_error(503, "Wave snapshot unavailable")
                 return None
 
+        def do_POST(self):
+            if workspace is None:
+                self.send_error(405)
+                return
+            status, result = workspace.post(self.path, self.headers, self.rfile, server.server_port)
+            self._send(json.dumps(result, allow_nan=False).encode(), "application/json", status=status)
+
         def do_GET(self):
             url = urlsplit(self.path)
+            if workspace is not None:
+                if self.headers.get("Host") not in (
+                    f"127.0.0.1:{server.server_port}",
+                    f"localhost:{server.server_port}",
+                ):
+                    self.send_error(403)
+                    return
+                if url.path == "/playground":
+                    from edgar_study.frontier import playground_page
+
+                    options = [
+                        "--output",
+                        str(workspace.output),
+                        "--dataset",
+                        str(workspace.dataset),
+                        "--upstream",
+                        str(workspace.upstream),
+                        "--solver",
+                        workspace.solver,
+                    ]
+                    page = playground_page.render(options=options, solver=workspace.solver)
+                    self._send(page.encode(), "text/html; charset=utf-8")
+                    return
+                if url.path == "/api/playground/trials":
+                    try:
+                        payload = json.dumps(workspace.execute("history"), allow_nan=False).encode()
+                    except (OSError, ValueError):
+                        self._send(b'{"error":"Journal unavailable."}', "application/json", status=503)
+                        return
+                    self._send(payload, "application/json")
+                    return
             query = parse_qs(url.query)
             try:
                 step = int(query["step"][0]) if "step" in query else None
@@ -1834,12 +2043,15 @@ def serve(args):
             else:
                 self.send_error(404)
                 return
+            if workspace is not None:
+                content = content.replace(b"</nav>", b'<a href="/playground">Playground</a></nav>', 1)
             self._send(content, "text/html; charset=utf-8")
 
         def log_message(self, format, *args):
             pass
 
     with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        print(f"http://127.0.0.1:{server.server_port}/", flush=True)
+        start = "playground" if workspace is not None else ""
+        print(f"http://127.0.0.1:{server.server_port}/{start}", flush=True)
         with suppress(KeyboardInterrupt):
             server.serve_forever()

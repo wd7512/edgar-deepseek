@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from edgar_study.datasets import DISCOVERY_PARTITION_SEED, discovery_partition, load_dataset, prepare
+from edgar_study.engine import git_sha
 from edgar_study.frontier.agent import FRESH, PATIENCE, check_proposal, check_report, converse
 from edgar_study.frontier.complexity import complexity
 from edgar_study.frontier.fits import double_gaussian_parent, measure
@@ -30,6 +31,7 @@ from edgar_study.frontier.ideas import (
 from edgar_study.frontier.images import ParentFit, prepare_images
 from edgar_study.frontier.prompts import generated_prompt, idea_prompt, tool_note
 from edgar_study.frontier.protocol import STARTS, solve
+from edgar_study.frontier.provenance import EVALUATOR_VERSION, records, run_metadata
 from edgar_study.frontier.replies import InvalidReply, decode, decode_json, equation_list
 from edgar_study.frontier.seed import (
     BASE,
@@ -40,8 +42,17 @@ from edgar_study.frontier.seed import (
     baseline_node,
     linear_seed,
 )
+from edgar_study.frontier.sidecar import Sidecar
 from edgar_study.frontier.warm import Parent, declared_probes, warm_start
-from edgar_study.go_client import ChatClient, Ledger, fetch_models, is_free, load_key
+from edgar_study.go_client import (
+    ChatClient,
+    Ledger,
+    RequestBudgetExhausted,
+    fetch_models,
+    is_free,
+    is_zero_priced,
+    load_key,
+)
 from edgar_study.upstream import MSE_SCALE, PENALTY, import_upstream
 
 MODEL = "hy4-flash-free"
@@ -77,6 +88,8 @@ class Search:
     fitter: str = "lm-bounded"
     fit_budget_ms: float = 5.0
     spawn: str = "double-gaussian"
+    exploration_only: bool = False
+    max_requests: int | None = None
 
     def __post_init__(self):
         if min(self.batches, self.k, self.waves, self.starts) < 1 or min(self.seed, self.patience) < 0:
@@ -93,6 +106,12 @@ class Search:
             raise ValueError("Choose a known fitter and positive fit budget.")
         if self.spawn not in ("double-gaussian", "linear"):
             raise ValueError("Spawn must be double-gaussian or linear.")
+        if self.max_requests is not None and (
+            isinstance(self.max_requests, bool)
+            or not isinstance(self.max_requests, int)
+            or self.max_requests < 1
+        ):
+            raise ValueError("Maximum requests must be positive.")
 
 
 def _write(path, data):
@@ -123,8 +142,19 @@ async def execute(
     With a `temperature` (in score units) or a `rank_bias`, the scheduler weights every choice of a node by
     exploration score (the temperature by score gap, the rank bias by rank alone) and each idea's reference
     becomes its best-scoring equation. The model never sees a score.
+
+    With `exploration_only`, exploration still runs and a shortlist is recorded, but the run stops
+    there with status `exploration_complete`: no confirmation, selection or locked-test evaluation.
+
+    With `max_requests`, a `RequestBudgetExhausted` from any turn of a conversation (including a repair)
+    stops exploration immediately: the partial episode and shortlist are checkpointed with status
+    `request_budget_exhausted`, and no later batch or cohort is evaluated. Resuming such a checkpoint
+    returns it unchanged. A successful final allowed request is not itself exhaustion; the run completes
+    normally if no further request is needed.
     """
     search = Search(**options)
+    if search.exploration_only and final is not None:
+        raise ValueError("--exploration-only cannot be combined with --finalize.")
     k, patience = search.k, search.patience
     if search.spawn == "linear" and (ideas is not None or seed_ideas):
         raise ValueError(
@@ -211,6 +241,22 @@ async def execute(
             return
         references[node], metrics[node], lineage[node] = candidate, result, parents
 
+    def record_requests_used():
+        if search.max_requests is None:
+            return
+        wave["requests_used"] = int(proposer.requests_used)
+
+    def current_shortlist():
+        return {
+            node: {
+                "equation": eq.text,
+                "initial": eq.initial,
+                "exploration": metrics[node],
+                "parents": lineage[node],
+            }
+            for node, eq in references.items()
+        }
+
     if resume:
         saved = json.loads(path.read_text())
         explored.update(saved.get("baseline_exploration") or {})
@@ -222,11 +268,20 @@ async def execute(
             previous = {**asdict(Search(seed=saved["seed"])), **previous}
         if "spawn" not in previous:
             previous["spawn"] = "double-gaussian"
+        if "exploration_only" not in previous:
+            previous["exploration_only"] = False
+        if "max_requests" not in previous:
+            previous["max_requests"] = None
         if previous != config:
             raise ValueError("Run checkpoint does not match this frontier configuration.")
         if not discovery and saved["idea_catalog"] != json.loads(json.dumps(wave["idea_catalog"])):
             raise ValueError("Run checkpoint does not match the idea catalog.")
-        if saved["status"] in {"complete", "no_fitted_equations"}:
+        if saved["status"] in {
+            "complete",
+            "no_fitted_equations",
+            "exploration_complete",
+            "request_budget_exhausted",
+        }:
             return saved
         if "selection" in saved:
             raise ValueError("Cannot resume after selection has started; locked tests are one-shot.")
@@ -264,6 +319,7 @@ async def execute(
         saved["status"] = "exploring"
 
     wave["config"] = config
+    wave["exploration_only"] = search.exploration_only
     fit_options = dict(starts=search.starts, fitter=search.fitter, budget_ms=search.fit_budget_ms)
     baseline_fit = double_gaussian_parent(up, **fit_options)
 
@@ -460,21 +516,30 @@ async def execute(
         except ValueError as exc:
             event["error"] = str(exc)
         if batch is not None:
-            event.update(await converse(proposer, batch, prompt, Probe(event, step), k=k, patience=patience))
+            try:
+                event.update(
+                    await converse(proposer, batch, prompt, Probe(event, step), k=k, patience=patience)
+                )
+            except RequestBudgetExhausted:
+                event.update(reply=None, turns=[], ended="request_budget_exhausted")
         log.info("Frontier episode %s: %s (%s images)", step + 1, node, event.get("images"))
         del wave["active_probe"]
         track_proposals(event)
         wave["episodes"].append(event)
+        record_requests_used()
+        exhausted = event.get("ended") == "request_budget_exhausted"
+        if exhausted:
+            wave["shortlist"] = current_shortlist()
+            wave["status"] = "request_budget_exhausted"
         _write(path, wave)
-    wave["shortlist"] = {
-        node: {
-            "equation": eq.text,
-            "initial": eq.initial,
-            "exploration": metrics[node],
-            "parents": lineage[node],
-        }
-        for node, eq in references.items()
-    }
+        if exhausted:
+            return json.loads(path.read_text())
+    record_requests_used()
+    wave["shortlist"] = current_shortlist()
+    if search.exploration_only:
+        wave["status"] = "exploration_complete"
+        _write(path, wave)
+        return json.loads(path.read_text())
     wave["confirmation_rule"] = (
         "Lower whole-curve MSE versus the double Gaussian and every used parent; "
         "no 30-degree bin may regress over 5% of the comparator's MSE."
@@ -548,6 +613,10 @@ class _Live:
         self.client = client
         self.options = dict(model=model, effort="low" if model == MUSE_MODEL else "none", temperature=0.5)
 
+    @property
+    def requests_used(self):
+        return self.client.requests_used
+
     async def submit(self, batch, prompt):
         return await self.retry(batch, prompt, ())
 
@@ -578,6 +647,10 @@ def settings(args, saved=None):
     previous = dict(saved or {})
     if saved is not None and previous and "spawn" not in previous:
         previous["spawn"] = "double-gaussian"
+    if saved is not None and previous and "exploration_only" not in previous:
+        previous["exploration_only"] = False
+    if saved is not None and previous and "max_requests" not in previous:
+        previous["max_requests"] = None
     provider = getattr(args, "provider", previous.get("provider", "go"))
     muse = provider == "muse"
     fitter = getattr(
@@ -593,6 +666,8 @@ def settings(args, saved=None):
         raise SystemExit(str(exc)) from exc
     options.update(provider=provider, model=MUSE_MODEL if muse else MODEL)
     options["finalize"] = getattr(args, "finalize", previous.get("finalize", False))
+    if options["exploration_only"] and options["finalize"]:
+        raise SystemExit("--exploration-only cannot be combined with --finalize.")
     for key in ("graph", "seed_ideas"):
         rows = previous.get(key)
         if path := getattr(args, key, None):
@@ -625,7 +700,7 @@ def _run(args, output):
         "idea_source",
         "fit_protocol",
     )
-    saved = {key: v for key, v in previous.items() if key not in split}
+    saved = {key: v for key, v in previous.items() if key not in split and key != "provenance_run_id"}
     if previous and "fit_protocol" not in previous:
         saved.update(provider="go", fitter="lm-bounded", fit_budget_ms=5.0)
         saved.setdefault("complexity_score", False)
@@ -661,15 +736,57 @@ def _run(args, output):
         and (not is_free(entry) or "image/png" not in entry["modalities"]["input"])
     ):
         raise SystemExit(f"{model} unavailable or missing required Go free/PNG support.")
+    if provider == "muse" and not is_zero_priced(entry):
+        raise SystemExit(f"{model} unavailable or not verified zero-priced.")
+    sidecar = None
+    if options["exploration_only"]:
+        linked = previous.get("provenance_run_id") if args.resume else None
+        sidecar_path = output / "provenance.jsonl"
+        if linked is not None or not args.resume:
+            sidecar = Sidecar(
+                sidecar_path,
+                resume=args.resume,
+                header=run_metadata(
+                    {**manifest, "evaluator": EVALUATOR_VERSION},
+                    git_sha(Path(__file__).resolve().parent),
+                ),
+            )
+            if linked is not None and sidecar.run_id != linked:
+                raise SystemExit("Run manifest provenance_run_id does not match the provenance sidecar.")
+            if not args.resume:
+                manifest["provenance_run_id"] = sidecar.run_id
+        elif sidecar_path.exists():
+            raise SystemExit("Provenance sidecar exists without a manifest provenance_run_id.")
     if not args.resume:
         _write(manifest_path, manifest)
+
+    def reconcile_sidecar():
+        if sidecar is None:
+            return
+        checkpoint_path = output / "wave.json"
+        if not checkpoint_path.is_file():
+            return
+        checkpoint = json.loads(checkpoint_path.read_text())
+        sidecar.reconcile(records({**checkpoint, "evaluator": EVALUATOR_VERSION}, sidecar.run_id))
+
+    if args.resume and sidecar is not None:
+        reconcile_sidecar()
 
     def cohort(rows):
         return x[rows], y[rows]
 
     async def wave():
+        client_kwargs = {}
+        if options.get("max_requests") is not None:
+            client_kwargs = {"max_requests": options["max_requests"], "resume": args.resume}
         client = ChatClient(
-            output, Ledger(output / "spend.jsonl"), output.name, [model], provider=provider, max_tokens=8192
+            output,
+            Ledger(output / "spend.jsonl"),
+            output.name,
+            [model],
+            provider=provider,
+            max_tokens=8192,
+            **client_kwargs,
         )
         try:
             final = (
@@ -679,7 +796,7 @@ def _run(args, output):
                 up,
                 _Live(client, model),
                 cohort(explore),
-                cohort(confirm),
+                None if options["exploration_only"] else cohort(confirm),
                 output,
                 final=final,
                 ideas=ideas,
@@ -689,7 +806,10 @@ def _run(args, output):
         finally:
             await client.close()
 
-    result = asyncio.run(wave())
+    try:
+        result = asyncio.run(wave())
+    finally:
+        reconcile_sidecar()
     print(f"{result['status']}: {output / 'wave.json'}")
-    if result["status"] != "complete":
+    if result["status"] not in ("complete", "exploration_complete"):
         raise SystemExit(1)

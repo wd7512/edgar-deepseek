@@ -19,6 +19,13 @@ from edgar_study.datasets import (
 from edgar_study.upstream import MSE_SCALE, PENALTY, UPSTREAM_COMMIT, import_upstream
 
 
+def _positive_int(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
 def run_baseline(args):
     import jax
     import jax.numpy as jnp
@@ -110,7 +117,7 @@ def run_baseline(args):
     print(f"Wrote {target / 'baseline.json'} and {target / 'splits.npz'}")
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -234,6 +241,12 @@ def main():
     frontier.add_argument("--seed", type=int, help="Scheduler seed (0).")
     frontier.add_argument("--batches", type=int, help="Batches per wave (6).")
     frontier.add_argument("--waves", type=int, help="Number of waves (1).")
+    frontier.add_argument(
+        "--max-requests",
+        type=_positive_int,
+        help="Maximum live model requests for the whole run, including requests restored on resume "
+        "(persisted; resume must use the same cap).",
+    )
     source = frontier.add_mutually_exclusive_group()
     source.add_argument("--graph", type=Path, help="Use a fixed idea catalog.")
     source.add_argument(
@@ -269,7 +282,13 @@ def main():
         action="store_true",
         help="Keep each idea's best fit by 10 × held-out MSE + 0.01 × complexity instead of penalizing only parameter count.",
     )
-    frontier.add_argument("--finalize", action="store_true", help="Use selection and locked-test cells once.")
+    mode = frontier.add_mutually_exclusive_group()
+    mode.add_argument("--finalize", action="store_true", help="Use selection and locked-test cells once.")
+    mode.add_argument(
+        "--exploration-only",
+        action="store_true",
+        help="Stop after exploration; never confirm or use selection/locked cells.",
+    )
     frontier.set_defaults(func=lambda args: _load("frontier.runner", "run")(args))
 
     fitbench = commands.add_parser(
@@ -286,6 +305,36 @@ def main():
     )
     fitbench.add_argument("--output", type=Path, default=Path("results/fitbench"))
     fitbench.set_defaults(func=lambda args: _load("frontier.bench", "run")(args))
+
+    solvers = commands.add_parser(
+        "solver-bench", parents=[upstream], help="Compare solvers on the frozen exploration shortlist."
+    )
+    solvers.add_argument("--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy"))
+    solvers.add_argument("--output", type=Path, required=True)
+    solvers.add_argument("--solver", choices=("rust", "jax"), required=True)
+    solvers.add_argument("--cells", type=_positive_int, default=791)
+    solvers.add_argument("--repeats", type=_positive_int, default=1)
+    solvers.add_argument(
+        "--max-steps",
+        type=_positive_int,
+        default=None,
+        help="Cap accepted steps per Rust start, removing the evaluation cap.",
+    )
+    solvers.add_argument("--models", nargs="+", help="Subset of model IDs; defaults to all 22.")
+    stopping = solvers.add_mutually_exclusive_group()
+    solvers.add_argument(
+        "--patience", type=_positive_int, help="Consecutive plateau checks required (default 1)."
+    )
+    stopping.add_argument("--ftol", type=float, help="Rust relative convergence tolerance with --max-steps.")
+    stopping.add_argument(
+        "--plateau", type=float, help="Replay a three-step relative loss threshold from step 10."
+    )
+    solvers.set_defaults(func=lambda args: _load("frontier.solver_bench", "run")(args))
+
+    paired = commands.add_parser("solver-report", help="Compare two matched solver-bench summaries as JSON.")
+    paired.add_argument("--jax", type=Path, required=True)
+    paired.add_argument("--rust", type=Path, required=True)
+    paired.set_defaults(func=lambda args: _load("frontier.solver_bench", "report")(args))
 
     ab = commands.add_parser(
         "prompt-ab", parents=[dataset, upstream], help="A/B test proposal prompts on fixed contexts."
@@ -343,7 +392,43 @@ def main():
     manual.add_argument("--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy"))
     manual.add_argument("--equation")
     manual.add_argument("--initial", type=json.loads, help="JSON object of initial parameter values.")
+    manual.add_argument(
+        "--json", action="store_true", help="Print the saved trial or rebuild result as JSON."
+    )
     manual.set_defaults(func=lambda args: _load("frontier.manual", "run")(args))
+
+    playground = commands.add_parser(
+        "frontier-playground",
+        parents=[upstream],
+        help="Open a local equation editor or work with its journal.",
+    )
+    playground.add_argument(
+        "action",
+        nargs="?",
+        choices=("serve", "preview", "fit", "history", "charts", "curve"),
+        default="serve",
+    )
+    playground.add_argument(
+        "--output", type=Path, default=Path("results/runs/playground"), help="Workspace directory."
+    )
+    playground.add_argument(
+        "--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
+    )
+    playground.add_argument("--port", type=int, default=8765)
+    playground.add_argument(
+        "--solver",
+        choices=("jax", "rust"),
+        default="jax",
+        help="Use a separate workspace for experimental Rust fits.",
+    )
+    playground.add_argument("--step", type=int, help="Replay charts through this batch number.")
+    playground.add_argument("--probe", help="Saved curve ID, e.g. 1-1 for trial one.")
+    playground.add_argument("--equation", help="Expression for preview or fit.")
+    playground.add_argument(
+        "--trial", type=_positive_int, help="Reuse a saved equation and its initial values."
+    )
+    playground.add_argument("--initial", type=json.loads, help="JSON object of initial parameter values.")
+    playground.set_defaults(func=lambda args: _load("frontier.playground", "run")(args))
 
     viewer = commands.add_parser("frontier-view", help="Serve a live frontier graph and batch replay.")
     viewer_source = viewer.add_mutually_exclusive_group(required=True)
@@ -384,7 +469,22 @@ def main():
     report.add_argument("--run", type=Path, required=True)
     report.set_defaults(func=lambda args: _load("report", "report")(args))
 
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
+    if args.command == "solver-bench":
+        if args.max_steps is not None and args.solver != "rust":
+            parser.error("--max-steps is only allowed with --solver rust")
+        threshold = args.ftol if args.ftol is not None else args.plateau
+        if threshold is not None and (args.max_steps is None or not 0 < threshold < float("inf")):
+            parser.error("Stopping thresholds require --max-steps and a positive finite value.")
+        if args.plateau is not None and args.max_steps < 10:
+            parser.error("--plateau requires at least 10 steps.")
+        if args.patience is not None and (args.plateau is None or args.patience + 9 > args.max_steps):
+            parser.error("--patience requires enough --plateau checks within --max-steps.")
     args.func(args)
 
 

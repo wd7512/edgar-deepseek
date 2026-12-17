@@ -1,0 +1,1 @@
+`edgar frontier --max-requests N` caps generation attempts across batches, retries, repairs and restarts. A reservation is spent before sending, even if the process is interrupted. A denied attempt stops the run with `request_budget_exhausted` and a nonzero exit.
