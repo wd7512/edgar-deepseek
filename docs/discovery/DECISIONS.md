@@ -88,6 +88,13 @@
 - **Choice:** Prioritise [D5](VIEWER.md) over another refit round. Begin offline with source labels and missing-data cases. A live provider probe and a full-pool reconstruction are unnecessary for that work.
 - **Acceptance:** A viewer change fails if it changes the legacy front, treats missing evidence as observed, or implies independent validation from historical confirmation. Revisit equation work only as a separately scoped study.
 
+### DEC-G13 — One command surface for people and agents — Accepted 2026-12-16
+
+- **Requirement:** Browser actions that inspect data or change a run must have an equivalent CLI operation. Keep local presentation preferences in the browser.
+- **Choice:** Route the [playground actions](VIEWER.md#equation-playground) through shared Python functions. The CLI returns JSON; a thin HTTP adapter handles loopback transport. Both use the same workspace. Keep the existing read-only viewer and historical journal defaults.
+- **Alternative:** A second browser-only fitter or storage layer could drift from manual runs. Shelling out from the UI would add quoting and process-management problems.
+- **Acceptance:** Reuse a browser trial from the CLI on synthetic cells. Check matching results, distinct sequential IDs, a common replay snapshot and no writes on preview or invalid input. Compare chart JSON with the data embedded in the corresponding HTML.
+
 ## Proposed choices (not yet accepted)
 
 ### DEC-P1 — Pareto front vs weighted score; constant accounting — Proposed 2026-12-15

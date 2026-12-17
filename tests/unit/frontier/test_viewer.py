@@ -564,3 +564,101 @@ def test_the_pareto_chart_marks_the_gaussian_and_edgar_references():
     assert markers["double Gaussian"]["symbol"] == "diamond"
     assert markers["EDGAR paper model"]["symbol"] == "star"
     assert markers["EDGAR paper model"]["size"] > markers["double Gaussian"]["size"]
+
+
+def test_charts_front_rows_show_distinct_recorded_refit_and_confirmed_lanes():
+    from edgar_study.frontier.viewer import render_charts
+
+    wave = _chart_wave() | {
+        "run_label": "Run <script>alert(1)</script>",
+        "status": "complete",
+        "planned_batches": 5,
+        "config": {"fitter": "lm-bounded", "starts": 10, "split": "strict-holdout-v1"},
+        "shortlist": {"idea-1": {"equation": "b + a*cos(theta)"}},
+        "confirmation": [
+            {
+                "node": "idea-1",
+                "outcome": "confirmed_fit",
+                "metrics": {"mse": 2.61, "parameters": 2, "score": 26.1},
+            }
+        ],
+        "claims": {"idea-1": "supported_fit"},
+    }
+    page = render_charts(wave, _chart_grid())
+    assert page.index("P1 · MSE 2.8000") < page.index("P2 · MSE 2.5000")
+    assert "recorded 2.8000" in page and "refit 2.5000" in page and "Curve refit 2.5000" in page
+    assert "confirmed 2.6100" in page and page.count("(confirmed_fit)") == 1
+    assert "<td>2.6100</td>" in page and "<td>-0.3000</td>" in page
+    assert "No confirmation record" in page
+    assert "Provenance:" in page
+    assert "&lt;script&gt;" in page and "<script>alert(1)</script>" not in page
+    for text in ("complete", "1/5", "lm-bounded", "starts 10", "strict-holdout-v1", "charts.json present"):
+        assert text in page
+
+
+def test_charts_without_confirmation_keep_order_and_name_the_missing_lanes():
+    from edgar_study.frontier.viewer import render_charts
+
+    wave = _chart_wave()
+    page = render_charts(wave, _chart_grid())
+    assert page.index("P1 · MSE 2.8000") < page.index("P2 · MSE 2.5000")
+    assert "No confirmation record" in page
+    assert "recorded 2.5000" in page and "refit —" in page
+    assert "No saved curves" in page
+    missing = render_charts(wave)
+    assert "recorded 2.8000" in missing and "No confirmation record" in missing
+    assert "P1" in missing and "P2" in missing
+    assert "Neuron grid not built yet" in missing
+    assert "charts.json absent" in missing
+    assert "— (missing)" in missing
+
+
+def test_manual_charts_label_the_recorded_score_as_the_refit_source():
+    from edgar_study.frontier.viewer import render_charts
+
+    wave = _chart_wave() | {
+        "config": {"manual": True, "fitter": "lm-bounded", "starts": 10, "split": "strict-holdout-v1"}
+    }
+    page = render_charts(wave, _chart_grid())
+    assert "P1 · MSE 2.8000" in page
+    assert "recorded (refit-source) 2.8000" in page
+    assert "not double-counted" in page
+    assert "Curve refit 2.5000" not in page
+    assert "refit 2.5000" not in page
+
+
+def test_inspector_states_the_source_of_each_recorded_score():
+    def wave(manual):
+        return {
+            "graph": [{"node": "idea-1", "label": "Idea", "text": "Text.", "routes": [], "introduced_at": 1}],
+            "config": {"manual": True} if manual else {},
+            "episodes": [
+                {
+                    "node": "idea-1",
+                    "candidates": [
+                        {
+                            "status": "fitted",
+                            "proposal": {"equation": "b + a*cos(theta)", "initial": {"b": 1, "a": 1}},
+                            "metrics": {"mse": 2.8, "score": 28.02, "parameters": 2},
+                        }
+                    ],
+                }
+            ],
+        }
+
+    recorded = render(wave(False))
+    assert "Recorded held-out MSE: 2.8" in recorded
+    assert "Source: recorded exploration fit" in recorded
+    manual_page = render(wave(True))
+    assert "Recorded held-out MSE: 2.8" in manual_page
+    assert "refit-source" in manual_page and "not an independent refit" in manual_page
+
+
+def test_charts_provenance_flags_a_stale_snapshot_without_dropping_rows():
+    from edgar_study.frontier.viewer import render_charts
+
+    wave = _chart_wave() | {"snapshot": "wave-snap-2"}
+    page = render_charts(wave, _chart_grid() | {"snapshot": "charts-snap-1"})
+    assert "possibly stale" in page
+    assert "charts-snap-1" in page and "wave-snap-2" in page
+    assert "P1 · MSE 2.8000" in page and "Curve refit 2.5000" in page

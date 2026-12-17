@@ -77,6 +77,30 @@ A `charts.json` beside a wave adds the neuron grid and EDGAR reference to its ch
 generate one with `scripts/pareto_grid.py --run <run> --output <dir>`, and pass a pooled
 `--charts` file to `--runs` for the same grid on **View all**.
 
+### Equation playground
+
+Run `uv run edgar frontier-playground` and open the printed loopback URL.
+Preview initial values without the dataset, or choose **Fit & save** to
+evaluate on exploration cells and append a trial. Agents can do the same
+from the repository root without running a server:
+
+```bash
+uv run edgar frontier-playground preview --equation 'b+a*cos(theta-m)' --initial '{"b":0.4,"a":1,"m":3}'
+uv run edgar frontier-playground fit --equation 'b+a*cos(theta-m)' --initial '{"b":0.4,"a":1,"m":3}'
+uv run edgar frontier-playground history
+uv run edgar frontier-playground preview --trial 1
+uv run edgar frontier-playground curve --probe 1-1
+uv run edgar frontier-playground charts --step 1
+```
+
+Each non-server command returns JSON. `fit --trial 1` repeats the fit as a
+new trial. All commands share `results/runs/playground/` by default. Use
+the same `--output DIR` for both clients to work in a different directory.
+`trials.jsonl` is the history; `wave.json` is the replay snapshot. To rebuild
+the snapshot from a journal, use `uv run edgar frontier-manual --journal DIR/trials.jsonl --output DIR`.
+The [command map](docs/discovery/VIEWER.md#equation-playground) describes
+the score sources. The historical manual run below stays separate.
+
 ### Manually tested equations
 
 Rebuild the run from the tracked journal (no dataset needed), then include it on the overview and in **View all**:

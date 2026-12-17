@@ -362,7 +362,37 @@ def main():
     manual.add_argument("--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy"))
     manual.add_argument("--equation")
     manual.add_argument("--initial", type=json.loads, help="JSON object of initial parameter values.")
+    manual.add_argument(
+        "--json", action="store_true", help="Print the saved trial or rebuild result as JSON."
+    )
     manual.set_defaults(func=lambda args: _load("frontier.manual", "run")(args))
+
+    playground = commands.add_parser(
+        "frontier-playground",
+        parents=[upstream],
+        help="Open a local equation editor or work with its journal.",
+    )
+    playground.add_argument(
+        "action",
+        nargs="?",
+        choices=("serve", "preview", "fit", "history", "charts", "curve"),
+        default="serve",
+    )
+    playground.add_argument(
+        "--output", type=Path, default=Path("results/runs/playground"), help="Workspace directory."
+    )
+    playground.add_argument(
+        "--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
+    )
+    playground.add_argument("--port", type=int, default=8765)
+    playground.add_argument("--step", type=int, help="Replay charts through this batch number.")
+    playground.add_argument("--probe", help="Saved curve ID, e.g. 1-1 for trial one.")
+    playground.add_argument("--equation", help="Expression for preview or fit.")
+    playground.add_argument(
+        "--trial", type=_positive_int, help="Reuse a saved equation and its initial values."
+    )
+    playground.add_argument("--initial", type=json.loads, help="JSON object of initial parameter values.")
+    playground.set_defaults(func=lambda args: _load("frontier.playground", "run")(args))
 
     viewer = commands.add_parser("frontier-view", help="Serve a live frontier graph and batch replay.")
     viewer_source = viewer.add_mutually_exclusive_group(required=True)

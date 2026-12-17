@@ -5,6 +5,10 @@
 and [PROTOCOL.md §2](PROTOCOL.md#2-data-cohorts-and-exposure) / §9. This file is the exposure audit
 DEC-G2 requires before any new selection/locked use. It does not authorise any use.
 
+**2026-12-17 (DEC-G13):** playground integration checks used synthetic
+cells. Preview evaluates initial values only. A real **Fit & save** or CLI
+`fit` uses exploration cells; treat every such result as development evidence.
+
 **Method guardrails for this inventory:** local manifests, wave/analysis summaries, code and tracked
 evidence only. No scoring was executed, no dataset was loaded, and no raw held-out responses were
 opened. Files that contain response values (`data/*.npy`, `results/manual_cohort.npz`, response-point

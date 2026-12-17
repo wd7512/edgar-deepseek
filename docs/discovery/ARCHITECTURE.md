@@ -123,6 +123,25 @@ the file occupied 4,750,810 bytes; projection plus initial write took 0.42 s,
 and reopen plus replay took 0.79 s on this checkout. These single-run timings
 describe ledger overhead only.
 
+## Playground command boundary (D5, DEC-G13)
+
+`edgar frontier-playground` and the opt-in loopback editor translate user
+actions into `frontier.playground.Workspace.execute`. They call Python
+directly: the server never executes a user-supplied command. The launching
+process owns the workspace, dataset and upstream paths. The browser sends
+an expression and initial values or a trial number. The regular
+`frontier-view` server does not accept writes.
+
+`manual.submit` is also used by `frontier-manual`. The exploration fit
+finishes before acquiring the journal lock. Under that lock the writer
+checks the existing snapshot against the journal, assigns the next trial
+number, appends the row and publishes `wave.json` by replacement. A snapshot
+can lag an append interrupted before publication. Inspect history and
+rebuild from the journal before retrying; another fit creates another row.
+This is a manual trial journal, not a provider request log. It stores
+successful trials and one example parameter vector, not every solver start.
+Retain legacy rows without inferred protocol fields.
+
 ## Minimum persisted evidence (proposed)
 
 | Record | Required information |

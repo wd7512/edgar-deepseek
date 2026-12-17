@@ -123,6 +123,14 @@ PY
 
 ## 3. Training-only fitting
 
+**Playground (DEC-G13):** use the existing manual exploration protocol:
+positive-response trials, `strict-holdout-v1`, ten starts, bounded LM
+with the effective 100-iteration ceiling in `protocol.fit_model`. New
+journal rows record the effective budget. This differs from the D3-A
+200-iteration benchmark. Preview uses initial values only; the example
+curve after fitting represents one cell. Repeated edits after viewing
+held-out error are development accesses, not independent confirmation.
+
 - **[Current]** `frontier/protocol.py:fit_training/fit_model`, `frontier/symbfit.py:fit`: estimator and every start (own start + seeded per-cell jitter + optional parent warm
   start replacing the last jitter) see training trials only; the winning start is chosen by training error (LM-bounded cap `0.25·(1+|p|)`, ≤100 iterations; symbfitrs 5 ms/start
   default, winner by float32 training loss). Held-out trials only score. Trial split: seed 0 halves (`datasets.py:TRIAL_SEED`).

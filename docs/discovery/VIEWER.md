@@ -20,6 +20,40 @@ projection and add labels before changing layout. Preserve both front
 members and their order. The existing tests do not establish the new
 acceptance criteria or keyboard behaviour.
 
+## Equation playground
+
+Start `uv run edgar frontier-playground serve` in the repository root.
+For each action below use `uv run edgar frontier-playground` followed
+by the indicated arguments. Use the same `--output DIR` throughout.
+
+| Browser action | CLI arguments | Result |
+| --- | --- | --- |
+| Preview | `preview --equation 'a*cos(theta)' --initial '{"a":1}'` | Initial curve over 0–2π, parameter count and complexity; no dataset or journal write |
+| Fit & save | `fit --equation 'a*cos(theta)' --initial '{"a":1}'` | One exploration trial, training and held-out MSE, protocol and example parameters |
+| Read or export saved trials | `history` | JSON array in trial order; redirect stdout to export |
+| Export one trial | `history --trial 1` | Saved JSON object, including any recorded protocol |
+| Reuse a trial | `preview --trial 1` or `fit --trial 1` | Original initial values; fitting appends a new trial |
+| Inspect a saved curve | `curve --probe 1-1` | Viewer curve for batch 1, candidate 1, with parameter-source label |
+| Inspect charts or replay | `charts` or `charts --step 1` | Chart data at the current or specified batch, including available grid rows |
+
+`GET /api/playground/trials` reads history. `POST /api/playground/preview`
+and `POST /api/playground/trials` take JSON with `equation` and `initial`,
+or `trial`. The editor sends `X-Playground: 1` and `Content-Type: application/json`.
+Fits are synchronous; the server declines a second concurrent fit. Reload
+history after a disconnected request before attempting another fit.
+
+Expand **CLI equivalents** for commands using the current editor contents
+and server paths. In `charts`, `records` follows the recorded front in
+rank order. The browser score table shows grid refit minus recorded MSE.
+Manual scores already come from refits. The table leaves that difference
+blank for manual waves. Confirmation requires an exact shortlist match.
+Missing evidence does not change rank.
+
+On 2026-12-17 the synthetic browser submission and CLI repeat produced
+identical scores and parameters with sequential IDs. Chart payloads matched
+the HTML at two replay steps. A headless Chrome smoke check loaded an empty
+workspace and rendered command equivalents and history status.
+
 ## 1. Ground truth today
 
 - CLI: `edgar frontier-view --run <dir|wave.json> | --runs <…> [--charts charts.json] [--port 8765]` (`--run`/`--runs` mutually exclusive); `serve()` is a loopback-only `ThreadingHTTPServer`.
