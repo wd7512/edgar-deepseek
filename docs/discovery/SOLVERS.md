@@ -6,7 +6,53 @@ results/runs/playground-rust` for exploratory fits in a separate workspace.
 The optimizer runs in Rust. Trial splitting, canonical model evaluation,
 the response guard and scoring still use JAX.
 
-## Quality on the frozen shortlist
+## Accepted-step sweep
+
+At `dd54ae0` we ran seven separate Rust processes sequentially on the
+same 22 models and 791 cells. Each used `max_steps` per start, no deadline
+and **no evaluation cap**. Rejected trials did not spend steps. Early
+convergence remained enabled (`ftol=1e-4`). This differs from the original
+dual-limit comparison below, even at 200 steps. All runs used the same
+JAX scoring, starts and guard. Timings compare against the saved first-pass
+JAX run (`jax-d3-1de56ff`), not simultaneous or repeated measurements.
+
+| Cap | Mean steps | Converged / 174,020 | Train MSE | Held-out MSE | Models beating JAX | Seconds | Speedup |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| JAX | — | — | 2.891138 | 2.932816 | — | 113.21 | 1× |
+| 5 | 4.83 | 24,987 | 2.938829 | 2.964804 | 3 | 18.72 | 6.05× |
+| 10 | 8.57 | 71,443 | 2.902708 | 2.936431 | 8 | 23.04 | 4.91× |
+| 20 | 13.04 | 117,744 | 2.894241 | 2.933460 | 9 | 32.43 | 3.49× |
+| 30 | 15.75 | 135,778 | 2.891923 | 2.933322 | 6 | 33.07 | 3.42× |
+| 50 | 18.84 | 157,650 | 2.890115 | 2.933632 | 6 | 38.79 | 2.92× |
+| 100 | 20.87 | 170,653 | 2.888911 | 2.933822 | 5 | 42.72 | 2.65× |
+| 200 | 21.94 | 173,005 | 2.888291 | 2.933960 | 5 | 44.06 | 2.57× |
+
+**No cap matched the JAX mean.** At 30 steps the mean paired difference
+was +0.000506 (+0.017%; descriptive 95% interval +0.000136 to +0.000895).
+At 20 it was +0.000644 (−0.000049 to +0.001381). Training error kept
+falling beyond 30 steps while held-out error rose. Each cap produced
+17,402 winners without guard fallback, one failed start and one or two
+stalls. No start stopped on time or evaluation count.
+
+Manual 46 had its lowest Rust MSE at 20 steps: 2.822395 vs 2.822595 JAX,
+3.16 vs 14.22 seconds. Its paired interval (−0.002857 to +0.002559)
+includes zero. At this cap the paper control improved by 0.000737 and
+the double Gaussian worsened by 0.000503. The same exposed cells were
+used to compare all seven budgets. Neither the point estimate for Manual
+46 nor an interval crossing zero establishes superiority or equivalence.
+
+Replay after producing the JAX summary in [Replay](#replay). Use a new
+directory for each cap; the original names were `rust-steps-{cap}-dd54ae0`.
+
+```sh
+for cap in 5 10 20 30 50 100 200; do
+  out="results/discovery/rust-steps-$cap"
+  uv run edgar solver-bench --solver rust --max-steps "$cap" --output "$out" || exit 1
+  uv run edgar solver-report --jax results/discovery/jax-run/summary.json --rust "$out/summary.json" || exit 1
+done
+```
+
+## Original dual-limit comparison
 
 On the [D3-A](D3-A.md) positive-response target, the equally weighted mean
 held-out MSE across 22 models increased from **2.932816 to 2.933946**

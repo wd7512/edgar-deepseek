@@ -17,6 +17,8 @@
   `rust_solver` runs one deterministic job per cell and start. `solver_bench`
   feeds these fits into the same float32 scoring path as the JAX reference.
   The [paired report](SOLVERS.md) checks ordered cells and model identities.
+  Explicit step budgets report actual accepted updates and stop counts;
+  the comparison rejects competing time or evaluation limits in this mode.
 - **Presentation:** `viewer_records` projects recorded, refit and historical
   confirmation results without changing the recorded ranking. See [D5](VIEWER.md).
 - **Search:** the policy/orchestration split and validation of weighted

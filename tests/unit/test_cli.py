@@ -42,3 +42,20 @@ def test_frontier_finalize_still_selects_the_downstream_stages(monkeypatch):
     args = frontier_args(monkeypatch, "--finalize")
     assert args.finalize is True
     assert getattr(args, "exploration_only", False) is False
+
+
+def test_solver_step_budget_is_opt_in():
+    parser = cli.build_parser()
+    args = ["solver-bench", "--output", "out", "--solver", "rust"]
+    assert parser.parse_args(args).max_steps is None
+    assert parser.parse_args([*args, "--max-steps", "20"]).max_steps == 20
+
+
+@pytest.mark.parametrize("solver,steps", [("jax", "5"), ("rust", "0"), ("rust", "-1"), ("rust", "1.5")])
+def test_invalid_step_budget_fails_before_loading_data(solver, steps, monkeypatch, capsys):
+    args = ["edgar", "solver-bench", "--output", "out", "--solver", solver, "--max-steps", steps]
+    monkeypatch.setattr(sys, "argv", args)
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 2
+    assert "--max-steps" in capsys.readouterr().err

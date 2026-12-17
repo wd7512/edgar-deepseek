@@ -30,6 +30,8 @@ The experimental `--solver rust` option applies to both `serve` and
 `fit`. Use a separate `--output` for Rust trials. The server fixes the
 solver at launch and includes it in displayed commands. See the
 [comparison](SOLVERS.md) for the difference in budgets and scores.
+The [step sweep](SOLVERS.md#accepted-step-sweep) uses `solver-bench`;
+playground Rust trials still use the original dual limits.
 
 | Browser action | CLI arguments | Result |
 | --- | --- | --- |

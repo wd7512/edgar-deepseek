@@ -59,6 +59,9 @@ deadline. It keeps the D3-A estimators, starts, split, scoring and guard.
 Rust has a 200 accepted-step and 201 evaluation ceiling and `ftol=1e-4`.
 These stopping rules differ from JAX. Playground `--solver rust` uses
 this benchmark budget; default manual JAX fits retain the 100-step cap.
+For the [accepted-step sweep](SOLVERS.md#accepted-step-sweep), explicit
+`solver-bench --solver rust --max-steps K` replaces both ceilings with
+one cap on accepted updates per start. Convergence can still stop earlier.
 
 #### Reproducing D3-A
 
