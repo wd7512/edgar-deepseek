@@ -20,6 +20,9 @@ _REQUESTED_MAX_ITER = 200
 
 
 def _wave(rows):
+    fitters = {row.get("protocol", {}).get("fitter", _FITTER) for row in rows}
+    if len(fitters) > 1:
+        raise ValueError("Use a separate workspace for each solver.")
     graph, episodes = {}, []
     for batch, row in enumerate(rows, 1):
         if row["trial"] != batch:
@@ -54,7 +57,7 @@ def _wave(rows):
     return dict(
         run_label="Manually tested equations",
         status="saved",
-        config=dict(manual=True, starts=_STARTS, fitter=_FITTER, split=_SPLIT),
+        config=dict(manual=True, starts=_STARTS, fitter=next(iter(fitters), _FITTER), split=_SPLIT),
         graph=list(graph.values()),
         episodes=episodes,
         replay_note="One batch per manual trial. Controls are excluded from the Pareto chart.",
@@ -178,7 +181,7 @@ def _protocol(sha, cells):
     )
 
 
-def submit(proposal, *, journal, output, dataset, upstream):
+def submit(proposal, *, journal, output, dataset, upstream, solver="jax"):
     """Fit one proposal's equation and initial values, persist it, and return the saved trial."""
     source = (
         dict(equation=proposal.get("equation"), initial=proposal.get("initial"))
@@ -186,16 +189,35 @@ def submit(proposal, *, journal, output, dataset, upstream):
         else proposal
     )
     eq = compile_equation(source)
+    if solver not in ("jax", "rust"):
+        raise ValueError("Unknown solver.")
+    fitter = "symbfitrs" if solver == "rust" else _FITTER
+    if any(row.get("protocol", {}).get("fitter", _FITTER) != fitter for row in history(journal)):
+        raise ValueError("Use a separate workspace for each solver.")
     cohort, sha = _load_cohort(dataset, upstream)
-    fit = _fit_equation(eq, cohort)
-    trial = dict(
-        equation=eq.text,
-        initial=eq.initial,
-        refit_mse=float(fit.mse),
-        training_mse=float(fit.training_mse),
-        example_parameters=[float(value) for value in np.asarray(fit.params, dtype=float)[0]],
-        protocol=_protocol(sha, len(cohort[0])),
-    )
+    settings = _protocol(sha, len(cohort[0]))
+    trial = dict(equation=eq.text, initial=eq.initial, protocol=settings)
+    if solver == "rust":
+        from edgar_study.frontier import compare, protocol, solver_bench
+
+        model, estimator = protocol.canonical(eq)
+        spec = compare.Spec("manual", "candidate", model, estimator, eq.canonical_names)
+        result = solver_bench.timed_fit(spec, cohort, source, "rust", 1)
+        settings.update(solver_bench.rust_settings())
+        example = result["fitted_params"][0]
+        trial.update(
+            refit_mse=result["mse"],
+            training_mse=result["training_mse"],
+            example_parameters=[example[eq.canonical_names.index(name)] for name in eq.initial],
+            diagnostics=result["diagnostics"],
+        )
+    else:
+        fit = _fit_equation(eq, cohort)
+        trial.update(
+            refit_mse=float(fit.mse),
+            training_mse=float(fit.training_mse),
+            example_parameters=[float(value) for value in np.asarray(fit.params, dtype=float)[0]],
+        )
     _, saved = _persist(journal, output, trial)
     return saved
 

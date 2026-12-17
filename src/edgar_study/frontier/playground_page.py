@@ -612,6 +612,7 @@ PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <div class="layout">
 <section class="card" aria-labelledby="equation-heading">
 <h2 id="equation-heading">Equation editor</h2>
+<p class="help">Solver: %%SOLVER%%</p>
 <form id="playground-form" novalidate>
 <div class="field">
 <label for="example">Starter example</label>
@@ -712,7 +713,7 @@ PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 """
 
 
-def render(theme: str | None = None, *, options: list[str] | None = None) -> str:
+def render(theme: str | None = None, *, options: list[str] | None = None, solver="jax") -> str:
     """Return the complete standalone Equation playground page."""
     mode = theme if theme in {"light", "dark"} else None
     first = EXAMPLES[0]
@@ -722,6 +723,7 @@ def render(theme: str | None = None, *, options: list[str] | None = None) -> str
         for index, example in enumerate(EXAMPLES)
     )
     page = PAGE
+    page = page.replace("%%SOLVER%%", "Rust · experimental, JAX scoring" if solver == "rust" else "JAX")
     page = page.replace("%%STYLE%%", STYLE)
     page = page.replace("%%SCRIPT%%", SCRIPT)
     page = page.replace("%%BODY_ATTR%%", f' class="{mode}"' if mode else "")

@@ -75,6 +75,24 @@ def timed_fit(spec, cohort, proposal, solver, repeats):
     return result | {"seconds": seconds, "repeat_max_abs_cell_mse": drift if repeats > 1 else None}
 
 
+def rust_settings():
+    """Settings shared by deterministic exploration fits and the benchmark."""
+    return dict(
+        fitter="symbfitrs",
+        version=symbfitrs.__version__,
+        budget_ms=None,
+        starts=refit.STARTS,
+        max_iter=refit.MAX_ITER,
+        max_nfev=refit.MAX_ITER + 1,
+        ftol=fitting.LM_BOUNDED_TOLERANCE,
+        max_step=0.25,
+        relative_step=True,
+        guard_points=fitting.GUARD_POINTS,
+        guarded=True,
+        scorer="jax-float32",
+    )
+
+
 def run(args):
     """Benchmark only the frozen shortlist and controls, checkpointing each model."""
     if args.output.exists() or not 1 <= args.cells <= refit.EXPECTED_CELLS:
@@ -96,13 +114,7 @@ def run(args):
     settings.update(repeats=args.repeats, scorer="jax-float32", models=[s.name for s in specs])
     if args.solver == "rust":
         settings.pop("tolerance")
-        settings.update(
-            fitter="symbfitrs",
-            version=symbfitrs.__version__,
-            budget_ms=None,
-            max_nfev=refit.MAX_ITER + 1,
-            ftol=fitting.LM_BOUNDED_TOLERANCE,
-        )
+        settings.update(rust_settings())
 
     def fit(spec, cohort, **kwargs):
         return timed_fit(spec, cohort, candidates.get(spec.name), args.solver, args.repeats)

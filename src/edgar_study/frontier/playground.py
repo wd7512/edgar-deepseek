@@ -35,6 +35,7 @@ class Workspace:
     output: Path
     dataset: Path
     upstream: Path
+    solver: str = "jax"
     _busy: Lock = field(default_factory=Lock, init=False)
 
     @property
@@ -74,7 +75,12 @@ class Workspace:
         if action == "preview":
             return preview(proposal)
         return manual.submit(
-            proposal, journal=self.journal, output=self.output, dataset=self.dataset, upstream=self.upstream
+            proposal,
+            journal=self.journal,
+            output=self.output,
+            dataset=self.dataset,
+            upstream=self.upstream,
+            solver=self.solver,
         )
 
     def post(self, path, headers, stream, port):
@@ -114,7 +120,7 @@ class Workspace:
 
 def run(args):
     """Serve the workspace or return one machine-readable result."""
-    space = Workspace(args.output, args.dataset, args.upstream)
+    space = Workspace(args.output, args.dataset, args.upstream, getattr(args, "solver", "jax"))
     proposal = None
     if args.equation is not None or args.initial is not None:
         proposal = dict(equation=args.equation, initial=args.initial)

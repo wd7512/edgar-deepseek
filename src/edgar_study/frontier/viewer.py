@@ -1905,8 +1905,11 @@ def serve(args, *, workspace=None):
                         str(workspace.dataset),
                         "--upstream",
                         str(workspace.upstream),
+                        "--solver",
+                        workspace.solver,
                     ]
-                    self._send(playground_page.render(options=options).encode(), "text/html; charset=utf-8")
+                    page = playground_page.render(options=options, solver=workspace.solver)
+                    self._send(page.encode(), "text/html; charset=utf-8")
                     return
                 if url.path == "/api/playground/trials":
                     try:

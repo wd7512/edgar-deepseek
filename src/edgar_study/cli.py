@@ -396,6 +396,12 @@ def main():
         "--dataset", type=Path, default=Path("data/gratings_drifting_GT1_2019_04_12_1.npy")
     )
     playground.add_argument("--port", type=int, default=8765)
+    playground.add_argument(
+        "--solver",
+        choices=("jax", "rust"),
+        default="jax",
+        help="Use a separate workspace for experimental Rust fits.",
+    )
     playground.add_argument("--step", type=int, help="Replay charts through this batch number.")
     playground.add_argument("--probe", help="Saved curve ID, e.g. 1-1 for trial one.")
     playground.add_argument("--equation", help="Expression for preview or fit.")

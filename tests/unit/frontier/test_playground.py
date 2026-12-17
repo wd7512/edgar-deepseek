@@ -134,3 +134,22 @@ def test_playground_browser_and_cli_fit_same_synthetic_cells(tmp_path, monkeypat
     assert second == dict(first, trial=2)
     assert space.execute("history") == [first, second]
     assert len(json.loads((tmp_path / "wave.json").read_text())["episodes"]) == 2
+
+
+def test_rust_playground_records_solver_and_declared_order_and_refuses_mixed_runs(tmp_path, monkeypatch):
+    from edgar_study.frontier import manual
+
+    x = np.tile(np.linspace(0, 2 * np.pi, 48, endpoint=False), (2, 1)).astype(np.float32)
+    monkeypatch.setattr(manual, "_load_cohort", lambda dataset, upstream: ((x, 2 + np.cos(x)), "fake"))
+    space = playground.Workspace(tmp_path, tmp_path / "unused", tmp_path, solver="rust")
+    proposal = dict(equation="b+a*cos(theta)", initial={"b": 1, "a": 2})
+    status, row = request(space, "/api/playground/trials", proposal)
+    assert status == 201 and row["refit_mse"] < 1e-7
+    np.testing.assert_allclose(row["example_parameters"], [2, 1], atol=1e-4)
+    assert row["protocol"]["fitter"] == "symbfitrs"
+    assert row["protocol"]["max_nfev"] == 201
+    assert row["diagnostics"]["jobs"] == 20
+    assert space.execute("charts")["provenance"]["fitter"] == "symbfitrs"
+    with pytest.raises(ValueError, match="separate"):
+        workspace(tmp_path).execute("fit", proposal)
+    assert space.execute("history") == [row]
