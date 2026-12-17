@@ -6,6 +6,45 @@ results/runs/playground-rust` for exploratory fits in a separate workspace.
 The optimizer runs in Rust. Trial splitting, canonical model evaluation,
 the response guard and scoring still use JAX.
 
+## Bounded follow-up: patience and native evaluation
+
+With the replay threshold fixed at 0.003 and the ceiling at 30, require
+consecutive qualifying three-step windows, resetting after a larger gain.
+`--patience 2` and `--patience 3` at `c08df87` used the same starts,
+cells and ranking as the original one-check run. Artifacts:
+`results/discovery/rust-patience-{2,3}-c08df87`.
+
+| Checks | Mean selected step | Earlier selections | Held-out MSE | Δ vs JAX [paired 95% interval] | Models beating JAX |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 12.93 | 67,443 | 2.933003 | +0.000186 [−0.000463, +0.000908] | 13 |
+| 2 | 13.46 | 56,523 | 2.933127 | +0.000311 [−0.000295, +0.001001] | 10 |
+| 3 | 13.84 | 47,717 | 2.933190 | +0.000374 [−0.000218, +0.001050] | 9 |
+
+Both extra settings retained phase 5.697 and held-out MSE 4.688461 for
+Manual 14 on cell 18820. More patience did not resolve the poor local fit.
+All three executed 15.75 steps per start on average.
+
+We separately checked the 17,402 saved winners in each of two summaries.
+Using the pinned recording, `split_trials` and each row's float32 parameters
+in verified signature order, compare `Model.rescore` on held-out trials
+against `benchmark._cell_mse` and `validate_output_bounds` against
+`fitting.within_band` on the same JAX 7,200-angle grid and training bands.
+The JAX scores reproduced the stored arrays exactly. Each Rust API ran
+once per cell and model; JAX ran batched per model. Times are single local
+passes, Rust-fit summary first, so compilation and caching differ.
+
+| Saved fits | Max absolute MSE drift, Rust f32 / f64 | Guard mismatches | Scoring seconds JAX / Rust | Guard seconds JAX / Rust |
+| --- | ---: | ---: | ---: | ---: |
+| `rust-ftol-2e-4-b2d575a` | 0.00000212 / 0.000228 | 0 | 1.30 / 1.15 | 0.93 / 6.05 |
+| `jax-d3-1de56ff` | 0.00000261 / 0.007070 | 0 | 0.15 / 1.15 | 0.91 / 6.10 |
+
+Rust `rescore` returns both losses; its float32 expression still uses
+float64 accumulation. The float64 path exceeded 1e-5 on 16 rows. Agreement
+on already selected winners does not test rejection or ranking of losing
+starts. A batched guard and all-start parity check would be needed before
+replacing the scorer. Close this cycle with JAX as default; no nonzero
+quality-loss margin was approved.
+
 ## Adaptive stopping
 
 At `b2d575a`, six runs reused the full 22-model, 791-cell benchmark and

@@ -16,6 +16,8 @@ The [seven step budgets](SOLVERS.md#accepted-step-sweep) reused all 791
 exploration cells; comparisons across budgets are exploratory.
 The [adaptive investigation](SOLVERS.md#adaptive-stopping) reused these
 cells for six settings and inspected cell 18820 after comparing results.
+Two patience replays and a scoring/guard audit reused the same 791
+exploration cells, including the known failure case. No independent data.
 
 **Method guardrails for this inventory:** local manifests, wave/analysis summaries, code and tracked
 evidence only. No scoring was executed, no dataset was loaded, and no raw held-out responses were
