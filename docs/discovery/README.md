@@ -1,6 +1,6 @@
 # Discovery infrastructure
 
-**Working branch:** `refactor/discovery-infrastructure` · **Baseline:** `71c9780` · **Updated:** 2026-12-16
+**Working branch:** `refactor/discovery-infrastructure` · **Baseline:** `71c9780` · **Updated:** 2026-12-17
 
 **Primary goal: make discovery runs reproducible, comparable and inspectable.**
 Preserve historical results, account for generation attempts, separate fitting
@@ -39,7 +39,7 @@ Move a row to done only with a commit or artifact and an acceptance result. Incl
 | D1a | Implemented; live probe blocked | Enforce the one-request smoke budget across retries and repairs | `3d70566` ([DEC-G6](DECISIONS.md)): 155 focused tests passed. [§9 preflight](PROTOCOL.md#9-short-free-only-muse-api-smoke-proposed-not-run-under-this-audit): catalog omitted pricing; no generation. |
 | D2 | Done | Versioned run, candidate and evaluation identities | `22138cc` [snapshot](legacy-167d0e0.sha256): 13 files verified. Replayed 79 manual and 68 Pareto rows as 294 labelled measurements. `f59ca70` retained 6,294 source locations. [New-run sidecar](ARCHITECTURE.md#new-exploration-runs-sidecar-contract-dec-g7) restored a missing suffix byte-for-byte; 635 tests passed. |
 | D3 | Pilot complete | Reproducible benchmark refits | [D3-A results](D3-A.md): 22 models × 791 cells scored; all three repeats matched exactly. DEC-G8 passed. Full-pool expansion awaits a decision. |
-| D3 fitter follow-up | Requested | Assess `symbfitrs` for canonical refits | [11 issues filed](../SYMBFITRS_MUSE.md#requested-symbfitrs-improvements). Verify a released version against the JAX pilot before changing the reference fitter. |
+| D3 fitter follow-up | 0.4.0 probed | Assess `symbfitrs` for canonical refits | [Nine requests delivered](../SYMBFITRS_MUSE.md#040-release-check). Resolve the paper control's antipode discrepancy before a paired comparison. |
 | D4 | Three comparisons complete | Complexity, shape and population diagnostics | [Results](D4.md): Manual 46 had lowest MSE on both targets. The paper model was closest on partial spectral masks. Full-window coverage, empirical shape comparisons and independent validation remain open. |
 | D4 shape follow-up | Eight interventions and three probes complete | Test periodic cusps and paper peak features | [Mechanisms and probes](SHAPE.md): equalising flanks worsened spectral agreement; the exponent effect depended on rank selection. Split-9 improved partial-mask geometry relative to Manual 46 at higher predictive error. |
 | D4 periodic refits | Three pairs complete | Test shared asymmetry after refitting | [Paired refits](CHORD.md): skew-po9 was closest on partial masks. Its all-response MSE advantage over paper reversed when one cell was omitted. |
